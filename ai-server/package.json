@@ -1,0 +1,13 @@
+{
+  "name": "excalidraw-local-ai-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local AI provider proxy and MCP server for Excalidraw",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

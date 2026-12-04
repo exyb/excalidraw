@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import {
   DiagramToCodePlugin,
   exportScene,
@@ -18,6 +20,11 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { cacheMermaidChunks } from "../data/cacheMermaidChunks";
 import { TTDIndexedDBAdapter } from "../data/TTDStorage";
 
+import { AIDock } from "./ai/AIDock";
+import { PageSwitcher } from "./ai/PageSwitcher";
+
+import "./ai/ai-ui.scss";
+
 export const AIComponents = ({
   excalidrawAPI,
 }: {
@@ -32,8 +39,23 @@ export const AIComponents = ({
     },
   );
 
+  const [selectedElements, setSelectedElements] = useState<readonly any[]>([]);
+  useOnExcalidrawStateChange(
+    (appState) => appState.selectedElementIds,
+    (selectedElementIds) => {
+      const selectedIds = selectedElementIds || {};
+      setSelectedElements(
+        excalidrawAPI
+          .getSceneElements()
+          .filter((element) => !element.isDeleted && selectedIds[element.id]),
+      );
+    },
+  );
+
   return (
     <>
+      <PageSwitcher excalidrawAPI={excalidrawAPI} />
+
       <DiagramToCodePlugin
         generate={async ({ frame, children, onPartial }) => {
           const appState = excalidrawAPI.getAppState();
@@ -180,6 +202,11 @@ export const AIComponents = ({
           return result;
         }}
         persistenceAdapter={TTDIndexedDBAdapter}
+      />
+
+      <AIDock
+        excalidrawAPI={excalidrawAPI}
+        selectedElements={selectedElements}
       />
     </>
   );

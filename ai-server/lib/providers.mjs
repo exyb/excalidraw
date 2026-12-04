@@ -1,0 +1,260 @@
+import { loadConfig } from "./config.mjs";
+import { mockBeautify, mockCode, mockEdit, mockMermaid } from "./mock.mjs";
+
+const json = async (res) => {
+  const text = await res.text();
+  if (!res.ok)
+    throw new Error(`AI provider ${res.status}: ${text.slice(0, 500)}`);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`AI provider returned non-JSON: ${text.slice(0, 200)}`);
+  }
+};
+
+function normalizeMessages(messages) {
+  return (messages || [])
+    .filter((m) => m && m.content)
+    .map((m) => ({
+      role:
+        m.role === "assistant"
+          ? "assistant"
+          : m.role === "system"
+          ? "system"
+          : "user",
+      content: String(m.content),
+    }));
+}
+
+function withBase(baseUrl, suffix) {
+  return `${String(baseUrl || "").replace(/\/+$/, "")}${suffix}`;
+}
+
+async function openAIText(config, messages) {
+  const res = await fetch(withBase(config.baseUrl, "/chat/completions"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${config.apiKey}`,
+    },
+    body: JSON.stringify({
+      model: config.model,
+      messages: normalizeMessages(messages),
+    }),
+  });
+  const data = await json(res);
+  return data.choices?.[0]?.message?.content || "";
+}
+
+async function anthropicText(config, messages) {
+  const normalized = normalizeMessages(messages);
+  const system = normalized
+    .filter((m) => m.role === "system")
+    .map((m) => m.content)
+    .join("\n");
+  const chat = normalized
+    .filter((m) => m.role !== "system")
+    .map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+  const res = await fetch(withBase(config.baseUrl, "/messages"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": config.apiKey,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: config.model,
+      max_tokens: 4096,
+      ...(system ? { system } : {}),
+      messages: chat,
+    }),
+  });
+  const data = await json(res);
+  return data.content?.map((part) => part.text || "").join("") || "";
+}
+
+async function geminiText(config, messages) {
+  const contents = normalizeMessages(messages)
+    .filter((m) => m.role !== "system")
+    .map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: m.content }],
+    }));
+  const system = normalizeMessages(messages)
+    .filter((m) => m.role === "system")
+    .map((m) => m.content)
+    .join("\n");
+  const url = withBase(
+    config.baseUrl,
+    `/v1beta/models/${encodeURIComponent(
+      config.model,
+    )}:generateContent?key=${encodeURIComponent(config.apiKey)}`,
+  );
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents,
+      ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+    }),
+  });
+  const data = await json(res);
+  return (
+    data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") ||
+    ""
+  );
+}
+
+export async function callText(messages) {
+  const config = loadConfig();
+  if (config.provider === "mock") return "";
+  if (!config.apiKey)
+    throw new Error("尚未配置 AI API Key，请先在 AI 设置中填写。");
+  switch (config.provider) {
+    case "anthropic":
+      return anthropicText(config, messages);
+    case "gemini":
+      return geminiText(config, messages);
+    case "openai":
+    case "grok":
+    case "openrouter":
+      return openAIText(config, messages);
+    default:
+      throw new Error(`不支持的 provider: ${config.provider}`);
+  }
+}
+
+export async function callTextWithFallback(messages, fallback) {
+  try {
+    const output = await callText(messages);
+    return output?.trim() ? output : fallback();
+  } catch (error) {
+    console.warn("[ai-server] provider fallback:", error.message);
+    return fallback();
+  }
+}
+
+export async function callDiagram(prompt) {
+  return callTextWithFallback(
+    [
+      { role: "system", content: "Return only valid Mermaid diagram code." },
+      ...normalizeMessages(prompt),
+    ],
+    () => mockMermaid(Array.isArray(prompt) ? prompt.at(-1)?.content : prompt),
+  );
+}
+
+export async function callEdit(prompt, elements) {
+  const fallback = () =>
+    mockEdit(Array.isArray(prompt) ? prompt.at(-1)?.content : prompt, elements);
+  const raw = await callTextWithFallback(
+    [
+      {
+        role: "system",
+        content:
+          'Return strict JSON: {"reply":"...","operations":[{"type":"update","id":"...","changes":{}}]}. No prose.',
+      },
+      ...normalizeMessages(prompt),
+      {
+        role: "user",
+        content: `Current scene elements:\n${JSON.stringify(elements)}`,
+      },
+    ],
+    () => JSON.stringify(fallback()),
+  );
+  try {
+    const cleaned = raw.replace(/```json|```/g, "").trim();
+    return JSON.parse(cleaned);
+  } catch {
+    return fallback();
+  }
+}
+
+export async function callCode(texts, image) {
+  return callTextWithFallback(
+    [
+      { role: "system", content: "Return only responsive single-file HTML." },
+      {
+        role: "user",
+        content: `Texts: ${JSON.stringify(
+          texts || [],
+        )}\nImage data URL length: ${image?.length || 0}`,
+      },
+    ],
+    () => mockCode((texts || []).join(" ")),
+  );
+}
+
+export async function callImage(prompt, imageDataURL) {
+  const config = loadConfig();
+  if (config.provider === "mock" || !config.apiKey) return mockBeautify(prompt);
+
+  try {
+    if (config.provider === "gemini") {
+      const url = withBase(
+        config.baseUrl,
+        `/v1beta/models/${encodeURIComponent(
+          config.imageModel || "imagen-3.0-generate-002",
+        )}:predict?key=${encodeURIComponent(config.apiKey)}`,
+      );
+      const data = await json(
+        await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            instances: [{ prompt }],
+            parameters: { sampleCount: 1 },
+          }),
+        }),
+      );
+      const b64 = data.predictions?.[0]?.bytesBase64Encoded;
+      if (b64) return `data:image/png;base64,${b64}`;
+    } else if (config.provider === "openai") {
+      const form = new FormData();
+      const match = String(imageDataURL || "").match(
+        /^data:image\/(\w+);base64,(.+)$/,
+      );
+      const png = match
+        ? Buffer.from(match[2], "base64")
+        : Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/wFjP0kAAAAASUVORK5CYII=",
+            "base64",
+          );
+      form.append("model", config.imageModel || "gpt-image-1");
+      form.append("prompt", prompt);
+      form.append("size", "1024x1024");
+      if ((config.imageModel || "").startsWith("gpt-image")) {
+        form.append(
+          "image[]",
+          new Blob([png], { type: "image/png" }),
+          "sketch.png",
+        );
+      } else {
+        form.append(
+          "image",
+          new Blob([png], { type: "image/png" }),
+          "sketch.png",
+        );
+      }
+      const data = await json(
+        await fetch(withBase(config.baseUrl, "/images/edits"), {
+          method: "POST",
+          headers: { Authorization: `Bearer ${config.apiKey}` },
+          body: form,
+        }),
+      );
+      const b64 = data.data?.[0]?.b64_json || data.data?.[0]?.url;
+      if (b64)
+        return b64.startsWith("data:") ? b64 : `data:image/png;base64,${b64}`;
+    }
+  } catch (error) {
+    console.warn(
+      "[ai-server] image generation failed, using mock:",
+      error.message,
+    );
+  }
+  return mockBeautify(prompt);
+}

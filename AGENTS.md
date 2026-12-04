@@ -2,6 +2,7 @@
 
 - For new DOM/browser API usage, use `app.ownerDocument` and `app.ownerWindow` instead of globals; without `app`, derive them from the mounted node's `ownerDocument` and its `defaultView`.
 - When overriding properties of an existing type, prefer `Merge<Base, Overrides>` from `@excalidraw/common/utility-types` over `Omit<Base, keyof Overrides> & Overrides`.
+- Keep project-specific, customer-specific, or conversation-derived data out of the repository. Never hardcode example document names, page names, personal names, organization names, file extensions from a screenshot, credentials, or similar one-off business content into source files, tests, config, or commit messages. Use neutral, generic defaults (e.g. `"Untitled"`) or derive values from runtime state/APIs instead. This also applies to git history: do not commit such content even temporarily.
 
 # Crowdin (translations)
 
