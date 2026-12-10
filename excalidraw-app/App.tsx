@@ -78,6 +78,7 @@ import type { ResolutionType } from "@excalidraw/common/utility-types";
 import type { ResolvablePromise } from "@excalidraw/common/utils";
 
 import CustomStats from "./CustomStats";
+import { createCloseFileAction } from "./closeFileAction";
 import {
   activateDocumentSession,
   clearPersistedScene,
@@ -420,6 +421,16 @@ const ExcalidrawWrapper = () => {
       }
     },
   );
+
+  // Ctrl/Cmd+W closes the file, mirroring the main-menu "Close file" entry.
+  // Register through the imperative API so the shortcut flows through the
+  // action manager (which preventDefaults it, and honors handleKeyboardGlobally).
+  useEffect(() => {
+    if (!excalidrawAPI) {
+      return;
+    }
+    excalidrawAPI.registerAction(createCloseFileAction(excalidrawAPI));
+  }, [excalidrawAPI]);
 
   // initial state
   // ---------------------------------------------------------------------------
