@@ -51,6 +51,13 @@ vi.mock("../../excalidraw-app/data/firebase.ts", () => {
   };
 });
 
+// The AI page switcher loads a scene on mount and clears the undo history,
+// which would invalidate the history this suite sets up. Keep the AI layer
+// out of a test that is exclusively about collaboration history.
+vi.mock("../components/AI", () => ({
+  AIComponents: () => null,
+}));
+
 vi.mock("socket.io-client", () => {
   return {
     default: () => {
