@@ -180,6 +180,20 @@ export const loadSceneOrLibraryFromBlob = async (
               ...(localAppState
                 ? getScrollToContentState(elements, localAppState)
                 : {}),
+              // `name` is deliberately excluded from exported files
+              // (appState.name has export:false), so opening a scene would
+              // otherwise keep whatever name was on the previous document and
+              // the breadcrumb would never show the file you just opened.
+              // Prefer a name embedded by an older/foreign exporter, otherwise
+              // derive one from the filename. Both web and the desktop build
+              // hand us a File here, so `.name` is always available.
+              name:
+                data.appState?.name ||
+                ("name" in blob && blob.name
+                  ? blob.name.replace(/\.(excalidraw|json)$/i, "")
+                  : undefined) ||
+                localAppState?.name ||
+                undefined,
             },
             localAppState,
           ),
