@@ -33,3 +33,6 @@ src-tauri/target/
 src-tauri/binaries/excalidraw-ai-node-*
 src-tauri/gen/schemas/
 .env.desktop
+
+# Local assistant data
+.workbuddy-ai/
