@@ -1,48 +1,10 @@
 import React, { useState } from "react";
 
-import {
-  convertToExcalidrawElements,
-  newElementWith,
-} from "@excalidraw/excalidraw";
-
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { editDiagram } from "./aiApi";
+import { runEdit } from "./aiEdit";
 
-import type { AIMessage, AIEditOperation } from "./aiApi";
-
-const SERIALIZE_KEYS = [
-  "id",
-  "type",
-  "x",
-  "y",
-  "width",
-  "height",
-  "angle",
-  "strokeColor",
-  "backgroundColor",
-  "fillStyle",
-  "strokeWidth",
-  "strokeStyle",
-  "roughness",
-  "opacity",
-  "text",
-  "fontSize",
-  "roundness",
-] as const;
-
-const ALLOWED_CHANGES = new Set<string>(SERIALIZE_KEYS);
-
-const slimElements = (elements: readonly any[]) =>
-  elements.map((element) => {
-    const slim: Record<string, unknown> = {};
-    for (const key of SERIALIZE_KEYS) {
-      if (element[key] !== undefined) {
-        slim[key] = element[key];
-      }
-    }
-    return slim;
-  });
+import type { AIMessage } from "./aiApi";
 
 export const AIEditPanel = ({
   excalidrawAPI,
@@ -57,86 +19,6 @@ export const AIEditPanel = ({
   const [messages, setMessages] = useState<AIMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
-
-  const applyOperations = (operations: AIEditOperation[]) => {
-    let elements: readonly any[] = excalidrawAPI.getSceneElements();
-    let changed = 0;
-
-    for (const op of operations) {
-      if (op.type === "delete" && op.id) {
-        const before = elements.length;
-        elements = elements.filter((element) => element.id !== op.id);
-        if (elements.length !== before) {
-          changed++;
-        }
-        continue;
-      }
-
-      if (op.type === "add" && op.element) {
-        try {
-          const created = convertToExcalidrawElements([op.element as any]);
-          elements = [...elements, ...created];
-          changed += created.length;
-        } catch {
-          // Ignore malformed add operations rather than corrupting the scene.
-        }
-        continue;
-      }
-
-      if (op.type !== "update" || !op.id || !op.changes) {
-        continue;
-      }
-
-      const changes: Record<string, unknown> = { ...op.changes };
-      if (changes.__scale) {
-        const factor = Number(changes.width) || 1;
-        changes.width = undefined;
-        changes.height = undefined;
-        delete changes.__scale;
-        elements = elements.map((element) => {
-          if (element.id !== op.id) {
-            return element;
-          }
-          return newElementWith(element, {
-            width: Math.max(10, Math.round((element.width || 100) * factor)),
-            height: Math.max(10, Math.round((element.height || 60) * factor)),
-          } as any);
-        });
-        changed++;
-      }
-
-      const patch: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(changes)) {
-        if (ALLOWED_CHANGES.has(key) && value !== undefined) {
-          patch[key] = value;
-        }
-      }
-      if (!Object.keys(patch).length) {
-        continue;
-      }
-
-      let matched = false;
-      elements = elements.map((element) => {
-        if (element.id !== op.id) {
-          return element;
-        }
-        matched = true;
-        return newElementWith(element, patch as any);
-      });
-      if (matched) {
-        changed++;
-      }
-    }
-
-    const selectedElementIds = {
-      ...(excalidrawAPI.getAppState().selectedElementIds || {}),
-    };
-    excalidrawAPI.updateScene({
-      elements: elements as any,
-      appState: { selectedElementIds } as any,
-    });
-    return changed;
-  };
 
   const handleSubmit = async () => {
     const text = prompt.trim();
@@ -159,18 +41,12 @@ export const AIEditPanel = ({
     setStatus("AI 正在修改…");
 
     try {
-      const result = await editDiagram(
+      const { reply, count } = await runEdit(
+        excalidrawAPI,
+        selectedElements,
         requestMessages,
-        slimElements(selectedElements),
       );
-      const count = applyOperations(result.operations || []);
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: result.reply || `已应用 ${count} 项修改。`,
-        },
-      ]);
+      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
       setStatus(`已应用 ${count} 项修改。`);
     } catch (error: any) {
       setStatus(error.message);
