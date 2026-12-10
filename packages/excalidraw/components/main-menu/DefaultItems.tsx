@@ -364,9 +364,9 @@ export const Export = () => {
         setAppState({ openDialog: { name: "jsonExport" } });
       }}
       data-testid="json-export-button"
-      aria-label={t("buttons.export")}
+      aria-label={t("buttons.saveAsFile")}
     >
-      {t("buttons.export")}
+      {t("buttons.saveAsFile")}
     </DropdownMenuItem>
   );
 };

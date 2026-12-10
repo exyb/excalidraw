@@ -64,6 +64,14 @@ const JSONExportModal = ({
               title={t("exportDialog.disk_button")}
               aria-label={t("exportDialog.disk_button")}
               showAriaLabel={true}
+              // The file name field commits on blur, and WebKitGTK doesn't blur
+              // it before the click handler runs. Commit it on pointer down so
+              // the name typed right before clicking is the one being saved.
+              onPointerDown={(event) => {
+                const { ownerDocument } = event.currentTarget;
+
+                (ownerDocument.activeElement as HTMLElement | null)?.blur();
+              }}
               onClick={() => {
                 actionManager.executeAction(actionSaveFileToDisk, "ui");
               }}
@@ -124,7 +132,7 @@ export const JSONExportDialog = ({
   return (
     <>
       {appState.openDialog?.name === "jsonExport" && (
-        <Dialog onCloseRequest={handleClose} title={t("buttons.export")}>
+        <Dialog onCloseRequest={handleClose} title={t("buttons.saveAsFile")}>
           <JSONExportModal
             elements={elements}
             appState={appState}

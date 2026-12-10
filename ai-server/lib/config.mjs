@@ -1,8 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const DATA_DIR = path.resolve(process.cwd(), "ai-server/.data");
-const CONFIG_PATH = path.join(DATA_DIR, "config.json");
+const DATA_DIR = path.resolve(
+  process.env.EXCALIDRAW_AI_DATA_DIR || path.join(process.cwd(), "ai-server/.data"),
+);
+export const CONFIG_PATH = path.join(DATA_DIR, "config.json");
 
 export const PROVIDER_DEFAULTS = {
   mock: {

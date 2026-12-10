@@ -326,6 +326,10 @@ export const actionSaveToActiveFile = register({
     event.key === KEYS.S && event[KEYS.CTRL_OR_CMD] && !event.shiftKey,
 });
 
+/** "drawing.excalidraw" → "drawing", i.e. the document name of a saved file */
+const getDocumentNameFromFile = (handle: FileSystemFileHandle) =>
+  handle.name.replace(/\.(json|excalidraw)$/i, "") || handle.name;
+
 export const actionSaveFileToDisk = register({
   name: "saveFileToDisk",
   label: "exportDialog.disk_title",
@@ -353,6 +357,11 @@ export const actionSaveFileToDisk = register({
         appState: {
           openDialog: null,
           fileHandle: savedFileHandle,
+          // the saved file is the one being edited from now on, so take over
+          // its name as well (it may differ from the one typed in the dialog)
+          ...(savedFileHandle && {
+            name: getDocumentNameFromFile(savedFileHandle),
+          }),
           toast: { message: t("toast.fileSaved"), duration: 3000 },
         },
       };

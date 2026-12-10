@@ -1,6 +1,6 @@
 import path from "path";
 
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
@@ -18,6 +18,14 @@ export default defineConfig({
     setupFiles: ["./setupTests.ts"],
     globals: true,
     environment: "jsdom",
+    // `tauri build` copies ai-server (including its node:test suite) into
+    // src-tauri/target; those files are not vitest suites.
+    exclude: [
+      ...configDefaults.exclude,
+      "**/src-tauri/target/**",
+      // ai-server runs on `node --test` (see `pnpm test:ai`).
+      "ai-server/**",
+    ],
     // don't list skipped tests in the failure tree — keeps output readable
     hideSkippedTests: true,
     coverage: {

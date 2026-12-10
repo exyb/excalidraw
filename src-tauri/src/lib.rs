@@ -1,0 +1,165 @@
+use std::fs;
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use rfd::AsyncFileDialog;
+use serde::Serialize;
+use tauri::path::BaseDirectory;
+use tauri::Manager;
+use tauri_plugin_shell::process::{CommandChild, CommandEvent};
+use tauri_plugin_shell::ShellExt;
+
+const AI_PORT: &str = "3016";
+
+/// The web build relies on the File System Access API to let the user pick a
+/// destination when saving. WebKitGTK doesn't implement it, so the desktop
+/// build substitutes this handle, backed by a plain path on disk.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopFileHandle {
+    path: String,
+    name: String,
+}
+
+/// Must stay an `async` command. A sync command runs on the GTK main thread,
+/// and rfd shows its dialog from an idle callback of that same thread's main
+/// loop: the blocking `save_file()` parks the main thread waiting for a
+/// callback only it can dispatch, so the app deadlocks before the dialog
+/// appears. The async flavor only posts the dialog and resolves on its
+/// `response` signal.
+#[tauri::command]
+async fn pick_save_file(
+    suggested_name: String,
+    extension: String,
+    description: String,
+) -> Result<Option<DesktopFileHandle>, String> {
+    let chosen = AsyncFileDialog::new()
+        .set_file_name(&suggested_name)
+        .add_filter(&description, &[extension.as_str()])
+        .save_file()
+        .await;
+
+    Ok(chosen.map(|file| {
+        let name = file.file_name();
+
+        DesktopFileHandle {
+            name: if name.is_empty() {
+                suggested_name
+            } else {
+                name
+            },
+            path: file.path().to_string_lossy().into_owned(),
+        }
+    }))
+}
+
+/// Async for the same reason: the write must not block the GTK main thread.
+#[tauri::command]
+async fn write_desktop_file(path: String, bytes: Vec<u8>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || fs::write(path, bytes))
+        .await
+        .map_err(|err| err.to_string())?
+        .map_err(|err| err.to_string())
+}
+
+/// Keeps the sidecar handle so the AI server can be stopped when the app exits,
+/// otherwise the orphaned node process keeps holding `AI_PORT` and the next
+/// launch fails to bind it.
+struct AiServer(Mutex<Option<CommandChild>>);
+
+fn resolve_ai_server_entry(app: &tauri::AppHandle) -> Option<PathBuf> {
+    app.path()
+        .resolve("ai-server/index.mjs", BaseDirectory::Resource)
+        .ok()
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_shell::init())
+        .invoke_handler(tauri::generate_handler![
+            pick_save_file,
+            write_desktop_file
+        ])
+        .setup(|app| {
+            let handle = app.handle().clone();
+
+            let entry = resolve_ai_server_entry(&handle);
+            let data_dir = handle
+                .path()
+                .app_data_dir()
+                .unwrap_or_else(|_| PathBuf::from("."));
+
+            if let Some(entry) = entry {
+                #[cfg(debug_assertions)]
+                eprintln!("[desktop] ai-server entry: {:?}", entry);
+
+                let sidecar = handle.shell().sidecar("excalidraw-ai-node");
+                match sidecar {
+                    Ok(cmd) => {
+                        let entry_str = entry.to_string_lossy().to_string();
+                        let data_str = data_dir.to_string_lossy().to_string();
+                        let spawned = cmd
+                            .args([entry_str.as_str()])
+                            .env("EXCALIDRAW_AI_DATA_DIR", data_str)
+                            .env("PORT", AI_PORT)
+                            .spawn();
+
+                        match spawned {
+                            Ok((mut rx, child)) => {
+                                app.manage(AiServer(Mutex::new(Some(child))));
+                                tauri::async_runtime::spawn(async move {
+                                    while let Some(event) = rx.recv().await {
+                                        match event {
+                                            CommandEvent::Stdout(line) => {
+                                                eprintln!(
+                                                    "[ai-server] {}",
+                                                    String::from_utf8_lossy(&line)
+                                                );
+                                            }
+                                            CommandEvent::Stderr(line) => {
+                                                eprintln!(
+                                                    "[ai-server] {}",
+                                                    String::from_utf8_lossy(&line)
+                                                );
+                                            }
+                                            CommandEvent::Terminated(payload) => {
+                                                eprintln!(
+                                                    "[ai-server] terminated: {:?}",
+                                                    payload.code
+                                                );
+                                                break;
+                                            }
+                                            _ => {}
+                                        }
+                                    }
+                                });
+                            }
+                            Err(err) => {
+                                eprintln!("[desktop] failed to spawn ai-server: {err}");
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        eprintln!("[desktop] failed to resolve sidecar: {err}");
+                    }
+                }
+            } else {
+                eprintln!("[desktop] ai-server entry not found in resources");
+            }
+
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building Excalidraw desktop");
+
+    app.run(|handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            if let Some(state) = handle.try_state::<AiServer>() {
+                if let Some(child) = state.0.lock().unwrap().take() {
+                    let _ = child.kill();
+                }
+            }
+        }
+    });
+}

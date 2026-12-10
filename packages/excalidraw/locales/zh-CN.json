@@ -238,6 +238,7 @@
     "exportJSON": "导出为文件",
     "exportImage": "导出图片...",
     "export": "保存到...",
+    "saveAsFile": "另存为...",
     "copyToClipboard": "复制到剪贴板",
     "copyLink": "复制链接",
     "save": "保存至当前文件",

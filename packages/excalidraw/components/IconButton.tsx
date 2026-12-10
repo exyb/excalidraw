@@ -38,6 +38,8 @@ type IconButtonProps =
       type: "button";
       children?: React.ReactNode;
       onClick?(event: React.MouseEvent): void;
+      /** the press that may become a click */
+      onPointerDown?(event: React.PointerEvent<HTMLButtonElement>): void;
     })
   | (IconButtonBaseProps & {
       type: "icon";
@@ -129,6 +131,11 @@ export const IconButton = React.forwardRef(
           title={props.title}
           aria-label={props["aria-label"]}
           type="button"
+          onPointerDown={(event) => {
+            if ("onPointerDown" in props) {
+              props.onPointerDown?.(event);
+            }
+          }}
           onClick={onClick}
           ref={innerRef}
           disabled={isLoading || props.isLoading || !!props.disabled}

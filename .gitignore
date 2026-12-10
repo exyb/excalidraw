@@ -27,3 +27,9 @@ meta*.json
 .claude
 .ai-server-data/
 ai-server/.data/
+
+# Tauri desktop build artifacts and bundled Node sidecar binary
+src-tauri/target/
+src-tauri/binaries/excalidraw-ai-node-*
+src-tauri/gen/schemas/
+.env.desktop

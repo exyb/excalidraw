@@ -10,6 +10,81 @@ import { normalizeFile } from "./blob";
 
 type FILE_EXTENSION = Exclude<keyof typeof MIME_TYPES, "binary">;
 
+type TauriInvoke = (
+  command: string,
+  args?: Record<string, unknown>,
+) => Promise<unknown>;
+
+/**
+ * WebKitGTK has no File System Access API, so the desktop build can't use a
+ * real FileSystemFileHandle. This stand-in carries the path chosen in the
+ * native save dialog so subsequent `Save` actions overwrite the same file.
+ */
+type DesktopFileHandle = FileSystemFileHandle & {
+  /** path chosen in the native dialog; also acts as the desktop-only marker */
+  desktopPath: string;
+};
+
+const isDesktopFileHandle = (
+  handle: FileSystemFileHandle | null | undefined,
+): handle is DesktopFileHandle =>
+  typeof (handle as DesktopFileHandle | null | undefined)?.desktopPath ===
+  "string";
+
+const getTauriInvoke = (): TauriInvoke | null => {
+  const internals = (
+    globalThis as typeof globalThis & {
+      __TAURI_INTERNALS__?: { invoke?: TauriInvoke };
+    }
+  ).__TAURI_INTERNALS__;
+
+  return typeof internals?.invoke === "function"
+    ? internals.invoke.bind(internals)
+    : null;
+};
+
+const saveViaDesktop = async (
+  invoke: TauriInvoke,
+  blob: Blob | Promise<Blob>,
+  opts: {
+    name: string;
+    extension: FILE_EXTENSION;
+    description: string;
+    fileHandle?: FileSystemFileHandle | null;
+  },
+): Promise<FileSystemFileHandle> => {
+  const bytes = new Uint8Array(await (await blob).arrayBuffer());
+
+  let handle = isDesktopFileHandle(opts.fileHandle) ? opts.fileHandle : null;
+
+  if (!handle) {
+    const picked = (await invoke("pick_save_file", {
+      suggestedName: `${opts.name}.${opts.extension}`,
+      extension: opts.extension,
+      description: opts.description,
+    })) as { name: string; path: string } | null;
+
+    // A cancelled dialog must look the same as a cancelled browser picker,
+    // otherwise the caller would surface a misleading error toast.
+    if (!picked) {
+      throw new DOMException("The user aborted a request.", "AbortError");
+    }
+
+    handle = {
+      kind: "file",
+      name: picked.name,
+      desktopPath: picked.path,
+    } as DesktopFileHandle;
+  }
+
+  await invoke("write_desktop_file", {
+    path: handle.desktopPath,
+    bytes: Array.from(bytes),
+  });
+
+  return handle as unknown as FileSystemFileHandle;
+};
+
 export const fileOpen = async <M extends boolean | undefined = false>(opts: {
   extensions?: FILE_EXTENSION[];
   description: string;
@@ -46,7 +121,7 @@ export const fileOpen = async <M extends boolean | undefined = false>(opts: {
   return (await normalizeFile(files)) as RetType;
 };
 
-export const fileSave = (
+export const fileSave = async (
   blob: Blob | Promise<Blob>,
   opts: {
     /** supply without the extension */
@@ -59,6 +134,11 @@ export const fileSave = (
     fileHandle?: FileSystemFileHandle | null;
   },
 ) => {
+  const invoke = getTauriInvoke();
+  if (invoke) {
+    return saveViaDesktop(invoke, blob, opts);
+  }
+
   return _fileSave(
     blob,
     {

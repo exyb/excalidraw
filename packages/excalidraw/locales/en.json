@@ -240,6 +240,7 @@
     "exportJSON": "Export to file",
     "exportImage": "Export image...",
     "export": "Save to...",
+    "saveAsFile": "Save as...",
     "copyToClipboard": "Copy to clipboard",
     "copyLink": "Copy link",
     "save": "Save to current file",
