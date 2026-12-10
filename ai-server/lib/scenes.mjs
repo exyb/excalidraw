@@ -2,7 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
-const SCENES_DIR = path.resolve(process.cwd(), "ai-server/.data/scenes");
+const SCENES_DIR = path.resolve(
+  process.env.EXCALIDRAW_AI_DATA_DIR || path.join(process.cwd(), "ai-server/.data"),
+  "scenes",
+);
 fs.mkdirSync(SCENES_DIR, { recursive: true });
 
 const id = () => randomUUID().slice(0, 22);
@@ -216,6 +219,34 @@ export function deleteScene(name) {
   if (!fs.existsSync(target)) throw new Error(`场景不存在: ${name}`);
   fs.unlinkSync(target);
   return { name: safeName(name), deleted: true };
+}
+
+export function renameScene(from, to) {
+  const source = scenePath(from);
+  if (!fs.existsSync(source)) throw new Error(`场景不存在: ${from}`);
+
+  const nextName = String(to || "").trim();
+  if (!nextName) throw new Error("新页面名称不能为空");
+
+  const target = scenePath(nextName);
+  if (path.resolve(source) === path.resolve(target)) {
+    return { name: safeName(nextName), renamed: false };
+  }
+  if (fs.existsSync(target)) throw new Error(`场景已存在: ${nextName}`);
+
+  // 顺带同步画布里存的名称，避免重命名后画布标题还是旧值
+  const scene = JSON.parse(fs.readFileSync(source, "utf8"));
+  if (
+    scene.appState &&
+    typeof scene.appState === "object" &&
+    "name" in scene.appState
+  ) {
+    scene.appState = { ...scene.appState, name: nextName };
+  }
+
+  fs.writeFileSync(target, JSON.stringify(scene, null, 2));
+  fs.unlinkSync(source);
+  return { name: safeName(nextName), renamed: true };
 }
 
 export function createEmptyScene(name) {

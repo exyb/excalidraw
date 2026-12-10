@@ -126,6 +126,36 @@ test("新建页面、保存页面与删除页面（多页面基础）", () => {
   assert.throws(() => scenesLib.readScene("页面A"), /场景不存在/);
 });
 
+test("页面重命名（存在性、重名、空名称与画布名称同步）", () => {
+  scenesLib.createEmptyScene("旧名称");
+  scenesLib.writeScene("旧名称", {
+    type: "excalidraw",
+    version: 2,
+    elements: [{ id: "e1", type: "rectangle" }],
+    appState: { viewBackgroundColor: "#fff", name: "旧名称" },
+    files: {},
+  });
+
+  const renamed = scenesLib.renameScene("旧名称", "新名称");
+  assert.equal(renamed.renamed, true);
+  assert.equal(renamed.name, "新名称");
+  assert.equal(scenesLib.readScene("新名称").appState.name, "新名称");
+  assert.equal(scenesLib.readScene("新名称").elements[0].id, "e1");
+  assert.ok(!scenesLib.listScenes().some((item) => item.name === "旧名称"));
+
+  assert.throws(() => scenesLib.renameScene("不存在", "其它"), /场景不存在/);
+  assert.throws(() => scenesLib.renameScene("新名称", "   "), /不能为空/);
+
+  scenesLib.createEmptyScene("已存在");
+  assert.throws(
+    () => scenesLib.renameScene("新名称", "已存在"),
+    /场景已存在/,
+  );
+
+  const noop = scenesLib.renameScene("新名称", "新名称");
+  assert.equal(noop.renamed, false);
+});
+
 test("MCP initialize、tools/list 与 generate_diagram", async () => {
   const init = await mcpLib.handleMcpRequest({
     jsonrpc: "2.0",

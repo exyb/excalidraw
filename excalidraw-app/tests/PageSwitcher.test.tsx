@@ -1,0 +1,136 @@
+import { Excalidraw, useExcalidrawAPI } from "@excalidraw/excalidraw";
+import { vi } from "vitest";
+
+import {
+  act,
+  fireEvent,
+  render,
+  waitFor,
+} from "@excalidraw/excalidraw/tests/test-utils";
+
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+
+import { PageSwitcher } from "../components/ai/PageSwitcher";
+import { renameMcpScene } from "../components/ai/aiApi";
+
+// The page switcher lists scenes on a local AI server; stub the transport so
+// the component only needs something to resolve.
+vi.mock("../components/ai/aiApi", () => ({
+  createMcpScene: vi.fn(),
+  deleteMcpScene: vi.fn(),
+  getMcpScene: vi.fn(async () => ({
+    elements: [],
+    appState: { viewBackgroundColor: "#ffffff" },
+    files: {},
+  })),
+  listMcpScenes: vi.fn(async () => ({
+    scenes: [{ name: "默认页面", path: "default.excalidraw", modified: 0 }],
+  })),
+  renameMcpScene: vi.fn(async () => ({ name: "新页面", renamed: true })),
+  saveMcpScene: vi.fn(),
+}));
+
+let api: ExcalidrawImperativeAPI | null = null;
+
+// must live inside the <Excalidraw> tree to see the API from context
+const PageSwitcherBridge = () => {
+  const instance = useExcalidrawAPI();
+
+  return instance ? <PageSwitcher excalidrawAPI={instance} /> : null;
+};
+
+const TestApp = () => (
+  <Excalidraw
+    onExcalidrawAPI={(next) => {
+      api = next;
+    }}
+  >
+    <PageSwitcherBridge />
+  </Excalidraw>
+);
+
+const docCrumb = () =>
+  document.querySelector<HTMLButtonElement>(".ai-pages__crumb--doc");
+const pageCrumb = () =>
+  document.querySelector<HTMLButtonElement>(".ai-pages__crumb--page");
+const status = () => document.querySelector<HTMLElement>(".ai-pages__status");
+
+describe("Test PageSwitcher", () => {
+  beforeEach(async () => {
+    api = null;
+    vi.clearAllMocks();
+
+    await render(<TestApp />);
+    await waitFor(() => expect(pageCrumb()?.textContent).toContain("默认页面"));
+  });
+
+  it("keeps the document name in sync with the canvas", async () => {
+    expect(docCrumb()?.textContent).not.toBe("我的设计图");
+
+    act(() => {
+      api!.updateScene({ appState: { name: "我的设计图" } });
+    });
+
+    await waitFor(() => expect(docCrumb()?.textContent).toBe("我的设计图"));
+  });
+
+  it("dismisses the document name hint on its own", () => {
+    vi.useFakeTimers();
+
+    try {
+      fireEvent.click(docCrumb()!);
+      expect(status()?.textContent).toBe(
+        "文档名来自当前画布，修改请到文件菜单",
+      );
+
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+
+      expect(status()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("turns a clicked page into an inline rename input and saves on Enter", async () => {
+    fireEvent.click(pageCrumb()!);
+    fireEvent.click(
+      document.querySelector<HTMLButtonElement>(".ai-pages__item")!,
+    );
+
+    const input = await waitFor(() => {
+      const found =
+        document.querySelector<HTMLInputElement>(".ai-pages__rename");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(input.value).toBe("默认页面");
+
+    fireEvent.change(input, { target: { value: "新页面" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() =>
+      expect(renameMcpScene).toHaveBeenCalledWith("默认页面", "新页面"),
+    );
+    await waitFor(() => expect(pageCrumb()?.textContent).toContain("新页面"));
+  });
+
+  it("cancels an inline rename on Escape", async () => {
+    fireEvent.click(pageCrumb()!);
+    fireEvent.click(
+      document.querySelector<HTMLButtonElement>(".ai-pages__item")!,
+    );
+
+    const input = await waitFor(
+      () => document.querySelector<HTMLInputElement>(".ai-pages__rename")!,
+    );
+    fireEvent.change(input, { target: { value: "不该保存" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+
+    await waitFor(() =>
+      expect(document.querySelector(".ai-pages__rename")).toBeNull(),
+    );
+    expect(renameMcpScene).not.toHaveBeenCalled();
+  });
+});

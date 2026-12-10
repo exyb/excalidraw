@@ -199,9 +199,13 @@
   font-family: var(--font-ui);
   font-size: 13px;
   color: var(--text-primary-color);
+
+  // 容器只负责定位：提示文字和空白区域不拦截点击，免得挡住下面的工具栏
+  pointer-events: none;
 }
 
 .ai-pages__crumb {
+  pointer-events: auto;
   border: 0;
   background: transparent;
   color: var(--text-primary-color);
@@ -235,6 +239,7 @@
 
 .ai-pages__menu {
   position: relative;
+  pointer-events: auto;
 }
 
 .ai-pages__dropdown {
@@ -290,6 +295,31 @@
     opacity: 1;
     color: var(--color-danger, #e03131);
   }
+
+  &--placeholder {
+    visibility: hidden;
+  }
+}
+
+.ai-pages__item--editing {
+  cursor: default;
+
+  &:hover {
+    background: transparent;
+  }
+}
+
+.ai-pages__rename {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--color-primary);
+  border-radius: 6px;
+  padding: 4px 6px;
+  background: var(--color-primary-light);
+  color: var(--text-primary-color);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
 }
 
 .ai-pages__create {
@@ -343,4 +373,123 @@
     padding: 7px 8px;
     font-size: 11px;
   }
+}
+
+/* Floating "灵感修改" bubble anchored to the current selection */
+.ai-bubble {
+  position: fixed;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border-radius: 12px;
+  background: var(--island-bg-color);
+  color: var(--text-primary-color);
+  border: 1px solid var(--color-gray-20, rgba(128, 128, 128, 0.2));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  font-family: var(--font-ui);
+  animation: ai-bubble-in 120ms ease-out;
+}
+
+@keyframes ai-bubble-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ai-bubble__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ai-bubble__title {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ai-bubble__meta {
+  flex: 1;
+  font-size: 11px;
+  color: var(--text-secondary-color, #868e96);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ai-bubble__icon {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary-color, #868e96);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-primary-light);
+    color: var(--text-primary-color);
+  }
+}
+
+.ai-bubble__row {
+  display: flex;
+  gap: 6px;
+}
+
+.ai-bubble__input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--color-gray-20, rgba(128, 128, 128, 0.3));
+  background: transparent;
+  color: var(--text-primary-color);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+
+  &::placeholder {
+    color: var(--text-secondary-color, #868e96);
+  }
+
+  &:focus {
+    border-color: var(--color-primary);
+  }
+}
+
+.ai-bubble__send {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: #fff;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.ai-bubble__status {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-secondary-color, #868e96);
+  word-break: break-word;
 }

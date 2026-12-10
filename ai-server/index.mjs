@@ -1,6 +1,7 @@
 import http from "node:http";
 import {
   assertPersonalKeyAllowed,
+  CONFIG_PATH,
   loadConfig,
   publicConfig,
   requireAiEnabled,
@@ -21,6 +22,7 @@ import {
   deleteScene,
   listScenes,
   readScene,
+  renameScene,
   writeScene,
 } from "./lib/scenes.mjs";
 
@@ -30,7 +32,7 @@ const MAX_BODY = 50 * 1024 * 1024;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
+  "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, Mcp-Session-Id",
 };
 
@@ -184,6 +186,16 @@ async function route(req, res) {
       return send(res, 404, { error: error.message });
     }
   }
+  if (sceneMatch && req.method === "PATCH") {
+    requireWritable();
+    const from = decodeURIComponent(sceneMatch[1]);
+    const body = await readBody(req);
+    try {
+      return send(res, 200, renameScene(from, body.name));
+    } catch (error) {
+      return send(res, 400, { error: error.message });
+    }
+  }
   if (sceneMatch && (req.method === "PUT" || req.method === "POST")) {
     requireWritable();
     const name = decodeURIComponent(sceneMatch[1]);
@@ -232,5 +244,5 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`Excalidraw AI server: http://${HOST}:${PORT}`);
   console.log(`MCP endpoint:          http://${HOST}:${PORT}/mcp`);
-  console.log(`Config file:           ai-server/.data/config.json`);
+  console.log(`Config file:           ${CONFIG_PATH}`);
 });

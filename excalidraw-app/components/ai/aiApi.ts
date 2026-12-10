@@ -145,3 +145,12 @@ export const deleteMcpScene = (name: string) =>
     `/v1/ai/mcp/scenes/${encodeURIComponent(name)}`,
     { method: "DELETE" },
   );
+
+export const renameMcpScene = (oldName: string, newName: string) =>
+  request<{ name: string; renamed: boolean }>(
+    `/v1/ai/mcp/scenes/${encodeURIComponent(oldName)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ name: newName }),
+    },
+  );

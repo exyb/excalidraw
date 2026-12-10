@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
+import { useOnExcalidrawStateChange } from "@excalidraw/excalidraw";
+
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import {
@@ -7,6 +9,7 @@ import {
   deleteMcpScene,
   getMcpScene,
   listMcpScenes,
+  renameMcpScene,
   saveMcpScene,
 } from "./aiApi";
 
@@ -14,6 +17,7 @@ import type { AISceneSummary } from "./aiApi";
 
 const CURRENT_KEY = "excalidraw-ai-pages-current";
 const UNTITLED = "Untitled";
+const STATUS_TIMEOUT_MS = 5000;
 
 export const PageSwitcher = ({
   excalidrawAPI,
@@ -28,6 +32,37 @@ export const PageSwitcher = ({
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState("");
   const switchLock = useRef(false);
+
+  // 下拉里的内联重命名：renameTarget 为正在编辑的页面原名
+  const [renameTarget, setRenameTarget] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const renameInputRef = useRef<HTMLInputElement>(null);
+  const renameCommitLock = useRef(false);
+
+  useEffect(() => {
+    if (!renameTarget) {
+      return;
+    }
+    renameInputRef.current?.focus();
+    renameInputRef.current?.select();
+  }, [renameTarget]);
+
+  // 画布名可能在别处被修改（例如导出对话框里的「文件名」），面包屑要跟着变
+  useOnExcalidrawStateChange(
+    (appState) => appState.name,
+    () => {
+      setDocName(excalidrawAPI.getName() || UNTITLED);
+    },
+  );
+
+  // 状态提示只作短暂反馈，到点自动消失，避免一直盖在工具栏上
+  useEffect(() => {
+    if (!status) {
+      return;
+    }
+    const timer = setTimeout(() => setStatus(""), STATUS_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [status]);
 
   const captureCurrent = useCallback(async () => {
     if (!current || switchLock.current) {
@@ -143,10 +178,15 @@ export const PageSwitcher = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleSwitch = async (name: string) => {
-    setOpen(false);
+  const handleSwitch = async (
+    name: string,
+    keepOpen = false,
+  ): Promise<boolean> => {
+    if (!keepOpen) {
+      setOpen(false);
+    }
     if (name === current) {
-      return;
+      return true;
     }
     setStatus(`切换到 ${name}…`);
     switchLock.current = true;
@@ -154,8 +194,10 @@ export const PageSwitcher = ({
       await captureCurrent();
       await loadPage(name);
       setStatus("");
+      return true;
     } catch (error: any) {
       setStatus(error.message);
+      return false;
     } finally {
       switchLock.current = false;
     }
@@ -206,6 +248,58 @@ export const PageSwitcher = ({
     }
   };
 
+  const handlePageClick = async (name: string) => {
+    // 点击页面时先切过去（会先把当前画布内容保存下来），再进入重命名输入框
+    if (name !== current && !(await handleSwitch(name, true))) {
+      return;
+    }
+    renameCommitLock.current = false;
+    setRenameValue(name);
+    setRenameTarget(name);
+  };
+
+  const commitRename = async () => {
+    if (renameCommitLock.current || !renameTarget) {
+      return;
+    }
+    const from = renameTarget;
+    const to = renameValue.trim();
+    renameCommitLock.current = true;
+    setRenameTarget(null);
+    if (!to || to === from) {
+      renameCommitLock.current = false;
+      return;
+    }
+    setStatus(`重命名 ${from} → ${to}…`);
+    switchLock.current = true;
+    try {
+      const result = await renameMcpScene(from, to);
+      const nextName = result.name || to;
+      const { scenes } = await listMcpScenes();
+      setPages(scenes);
+      if (from === current) {
+        setCurrent(nextName);
+        try {
+          window.localStorage.setItem(CURRENT_KEY, nextName);
+        } catch {
+          // ignore storage failures
+        }
+      }
+      setOpen(false);
+      setStatus("");
+    } catch (error: any) {
+      setStatus(error.message);
+    } finally {
+      switchLock.current = false;
+      renameCommitLock.current = false;
+    }
+  };
+
+  const cancelRename = () => {
+    renameCommitLock.current = true;
+    setRenameTarget(null);
+  };
+
   return (
     <div className="ai-pages">
       <button
@@ -227,25 +321,57 @@ export const PageSwitcher = ({
         {open && (
           <div className="ai-pages__dropdown">
             <div className="ai-pages__list">
-              {pages.map((page) => (
-                <button
-                  key={page.name}
-                  className={`ai-pages__item ${
-                    page.name === current ? "ai-pages__item--active" : ""
-                  }`}
-                  onClick={() => void handleSwitch(page.name)}
-                >
-                  <span>{page.name}</span>
-                  <span
-                    className="ai-pages__delete"
-                    role="button"
-                    title="删除页面"
-                    onClick={(event) => void handleDelete(page.name, event)}
+              {pages.map((page) =>
+                renameTarget === page.name ? (
+                  <div
+                    key={page.name}
+                    className="ai-pages__item ai-pages__item--editing"
                   >
-                    ×
-                  </span>
-                </button>
-              ))}
+                    <input
+                      ref={renameInputRef}
+                      className="ai-pages__rename"
+                      value={renameValue}
+                      aria-label="页面名称"
+                      onChange={(event) => setRenameValue(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          void commitRename();
+                        } else if (event.key === "Escape") {
+                          event.preventDefault();
+                          cancelRename();
+                        }
+                      }}
+                      onBlur={() => void commitRename()}
+                    />
+                    <span
+                      className="ai-pages__delete ai-pages__delete--placeholder"
+                      aria-hidden="true"
+                    >
+                      ×
+                    </span>
+                  </div>
+                ) : (
+                  <button
+                    key={page.name}
+                    className={`ai-pages__item ${
+                      page.name === current ? "ai-pages__item--active" : ""
+                    }`}
+                    title="点击重命名页面"
+                    onClick={() => void handlePageClick(page.name)}
+                  >
+                    <span>{page.name}</span>
+                    <span
+                      className="ai-pages__delete"
+                      role="button"
+                      title="删除页面"
+                      onClick={(event) => void handleDelete(page.name, event)}
+                    >
+                      ×
+                    </span>
+                  </button>
+                ),
+              )}
             </div>
             <button
               className="ai-pages__create"
