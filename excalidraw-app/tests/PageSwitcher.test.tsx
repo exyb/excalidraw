@@ -11,7 +11,11 @@ import {
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { PageSwitcher } from "../components/ai/PageSwitcher";
-import { renameMcpScene } from "../components/ai/aiApi";
+import { getMcpScene, renameMcpScene } from "../components/ai/aiApi";
+import {
+  activateDocumentSession,
+  AI_CURRENT_PAGE_KEY,
+} from "../documentSession";
 
 // The page switcher lists scenes on a local AI server; stub the transport so
 // the component only needs something to resolve.
@@ -56,15 +60,32 @@ const pageCrumb = () =>
 const status = () => document.querySelector<HTMLElement>(".ai-pages__status");
 
 describe("Test PageSwitcher", () => {
-  beforeEach(async () => {
+  beforeEach(() => {
     api = null;
     vi.clearAllMocks();
+    window.sessionStorage.clear();
+    window.localStorage.removeItem(AI_CURRENT_PAGE_KEY);
+  });
 
+  // Most tests exercise an already-open document, which is what the session
+  // flag stands for. A cold start is covered separately below.
+  const renderWithActiveDocument = async () => {
+    activateDocumentSession();
     await render(<TestApp />);
     await waitFor(() => expect(pageCrumb()?.textContent).toContain("默认页面"));
+  };
+
+  it("stays on a scratch document on a cold start", async () => {
+    await render(<TestApp />);
+
+    await waitFor(() => expect(pageCrumb()?.textContent).toContain("页面"));
+    expect(pageCrumb()?.textContent).not.toContain("默认页面");
+    expect(getMcpScene).not.toHaveBeenCalled();
   });
 
   it("keeps the document name in sync with the canvas", async () => {
+    await renderWithActiveDocument();
+
     expect(docCrumb()?.textContent).not.toBe("我的设计图");
 
     act(() => {
@@ -74,7 +95,8 @@ describe("Test PageSwitcher", () => {
     await waitFor(() => expect(docCrumb()?.textContent).toBe("我的设计图"));
   });
 
-  it("dismisses the document name hint on its own", () => {
+  it("dismisses the document name hint on its own", async () => {
+    await renderWithActiveDocument();
     vi.useFakeTimers();
 
     try {
@@ -94,6 +116,8 @@ describe("Test PageSwitcher", () => {
   });
 
   it("turns a clicked page into an inline rename input and saves on Enter", async () => {
+    await renderWithActiveDocument();
+
     fireEvent.click(pageCrumb()!);
     fireEvent.click(
       document.querySelector<HTMLButtonElement>(".ai-pages__item")!,
@@ -117,6 +141,8 @@ describe("Test PageSwitcher", () => {
   });
 
   it("cancels an inline rename on Escape", async () => {
+    await renderWithActiveDocument();
+
     fireEvent.click(pageCrumb()!);
     fireEvent.click(
       document.querySelector<HTMLButtonElement>(".ai-pages__item")!,

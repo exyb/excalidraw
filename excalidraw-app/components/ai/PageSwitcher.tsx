@@ -5,6 +5,13 @@ import { useOnExcalidrawStateChange } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import {
+  AI_CURRENT_PAGE_KEY,
+  activateDocumentSession,
+  isDocumentSessionActive,
+  onDocumentSessionChange,
+} from "../../documentSession";
+
+import {
   createMcpScene,
   deleteMcpScene,
   getMcpScene,
@@ -15,7 +22,7 @@ import {
 
 import type { AISceneSummary } from "./aiApi";
 
-const CURRENT_KEY = "excalidraw-ai-pages-current";
+const CURRENT_KEY = AI_CURRENT_PAGE_KEY;
 const UNTITLED = "Untitled";
 const STATUS_TIMEOUT_MS = 5000;
 
@@ -89,6 +96,9 @@ export const PageSwitcher = ({
 
   const loadPage = useCallback(
     async (name: string) => {
+      // Loading a page is an explicit signal that this tab is now working on
+      // a document (used to distinguish it from a cold-start scratch file).
+      activateDocumentSession();
       const scene = await getMcpScene(name);
       const files = Object.values(scene.files || {}) as any[];
       if (files.length) {
@@ -124,6 +134,13 @@ export const PageSwitcher = ({
           return;
         }
         setPages(scenes);
+
+        // A cold launch must stay on the scratch document: only list the
+        // available pages, never load one over the blank canvas.
+        if (!isDocumentSessionActive()) {
+          return;
+        }
+
         const remembered =
           (() => {
             try {
@@ -177,6 +194,22 @@ export const PageSwitcher = ({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Closing a file drops the user back on a scratch document. Forget the
+  // current page association and reset the breadcrumbs/dropdown accordingly.
+  useEffect(
+    () =>
+      onDocumentSessionChange(() => {
+        if (!isDocumentSessionActive()) {
+          setCurrent("");
+          setDocName(UNTITLED);
+          setOpen(false);
+          setRenameTarget(null);
+          switchLock.current = false;
+        }
+      }),
+    [],
+  );
 
   const handleSwitch = async (
     name: string,

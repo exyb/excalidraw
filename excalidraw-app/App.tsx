@@ -8,6 +8,7 @@ import {
   useEditorInterface,
   ExcalidrawAPIProvider,
   useExcalidrawAPI,
+  useOnExcalidrawStateChange,
 } from "@excalidraw/excalidraw";
 import { trackEvent } from "@excalidraw/excalidraw/analytics";
 import { getDefaultAppState } from "@excalidraw/excalidraw/appState";
@@ -77,6 +78,12 @@ import type { ResolutionType } from "@excalidraw/common/utility-types";
 import type { ResolvablePromise } from "@excalidraw/common/utils";
 
 import CustomStats from "./CustomStats";
+import {
+  activateDocumentSession,
+  clearPersistedScene,
+  closeCurrentFile,
+  isDocumentSessionActive,
+} from "./documentSession";
 import {
   Provider,
   useAtom,
@@ -219,7 +226,29 @@ const initializeScene = async (opts: {
   );
   const externalUrlMatch = window.location.hash.match(/^#url=(.*)$/);
 
+  let roomLinkData = getCollaborationLinkData(window.location.href);
+  const isExternalScene = !!(id || jsonBackendMatch || roomLinkData);
+
   const localDataState = importFromLocalStorage();
+
+  // A cold launch lands on a brand-new scratch document. Excalidraw persists
+  // the previous scene in localStorage and the AI page switcher remembers the
+  // last page, so without this guard every launch would restore the previous
+  // file name and page. A reload in the same tab is different: sessionStorage
+  // remembers that the tab is working on a real document and keeps it.
+  const isScratchDocument =
+    !isExternalScene && !externalUrlMatch && !isDocumentSessionActive();
+
+  if (isScratchDocument) {
+    clearPersistedScene();
+  }
+
+  // Keep user preferences (theme, grid, tool settings, ...) but drop the
+  // document identity when starting from scratch.
+  const restoredAppState = {
+    ...restoreAppState(localDataState?.appState, null),
+    ...(isScratchDocument ? { name: null, fileHandle: null } : {}),
+  };
 
   let scene: Omit<
     RestoredDataState,
@@ -229,15 +258,14 @@ const initializeScene = async (opts: {
   > & {
     scrollToContent?: boolean;
   } = {
-    elements: restoreElements(localDataState?.elements, null, {
-      repairBindings: true,
-      deleteInvisibleElements: true,
-    }),
-    appState: restoreAppState(localDataState?.appState, null),
+    elements: isScratchDocument
+      ? []
+      : restoreElements(localDataState?.elements, null, {
+          repairBindings: true,
+          deleteInvisibleElements: true,
+        }),
+    appState: restoredAppState,
   };
-
-  let roomLinkData = getCollaborationLinkData(window.location.href);
-  const isExternalScene = !!(id || jsonBackendMatch || roomLinkData);
   if (isExternalScene) {
     if (
       // don't prompt if scene is empty
@@ -372,6 +400,26 @@ const ExcalidrawWrapper = () => {
   const [langCode, setLangCode] = useAppLangCode();
 
   const editorInterface = useEditorInterface();
+
+  // As soon as the canvas is tied to a real file (opened or saved), keep this
+  // tab on that document across reloads. A scratch document has neither a name
+  // nor a file handle, so a cold launch is never mistaken for one.
+  useOnExcalidrawStateChange(
+    (appState) => appState.name,
+    (name) => {
+      if (name) {
+        activateDocumentSession();
+      }
+    },
+  );
+  useOnExcalidrawStateChange(
+    (appState) => appState.fileHandle,
+    (fileHandle) => {
+      if (fileHandle) {
+        activateDocumentSession();
+      }
+    },
+  );
 
   // initial state
   // ---------------------------------------------------------------------------
@@ -970,6 +1018,11 @@ const ExcalidrawWrapper = () => {
           isCollabEnabled={isCollabAvailable}
           theme={appTheme}
           refresh={() => forceRefresh((prev) => !prev)}
+          onCloseFile={() => {
+            if (excalidrawAPI) {
+              closeCurrentFile(excalidrawAPI);
+            }
+          }}
         />
         <AppWelcomeScreen
           onCollabDialogOpen={onCollabDialogOpen}
