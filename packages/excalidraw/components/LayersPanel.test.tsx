@@ -126,6 +126,53 @@ describe("LayersPanel", () => {
     });
   });
 
+  it("removes the layer when an element is soft-deleted", async () => {
+    await render(<TestApp />);
+    const first = API.createElement({ type: "rectangle", x: 0, y: 0 });
+    const second = API.createElement({ type: "ellipse", x: 10, y: 10 });
+    setElements([first, second]);
+
+    await waitFor(() => expect(rows()).toHaveLength(2));
+
+    // Deletion is soft: onChange emits the deleted element with
+    // `isDeleted: true` still in the array.
+    setElements([first, { ...second, isDeleted: true }]);
+
+    await waitFor(() => {
+      expect(rows()).toHaveLength(1);
+      expect(rows()[0].textContent).toContain("Rectangle");
+    });
+  });
+
+  it("removes the container layer and its bound text on deletion", async () => {
+    await render(<TestApp />);
+    const container = API.createElement({ type: "rectangle", x: 0, y: 0 });
+    const text = API.createElement({
+      type: "text",
+      x: 5,
+      y: 5,
+      text: "label",
+      containerId: container.id,
+    });
+    const boundContainer = {
+      ...container,
+      boundElements: [{ id: text.id, type: "text" }],
+    } as ExcalidrawElement;
+    setElements([boundContainer, text]);
+
+    await waitFor(() => expect(rows()).toHaveLength(1));
+
+    // Both container and bound text are marked deleted together.
+    setElements([
+      { ...boundContainer, isDeleted: true },
+      { ...text, isDeleted: true },
+    ]);
+
+    await waitFor(() => {
+      expect(rows()).toHaveLength(0);
+    });
+  });
+
   it("brings a selected element to front via toolbar", async () => {
     await render(<TestApp />);
     const first = API.createElement({ type: "rectangle", x: 0, y: 0 });

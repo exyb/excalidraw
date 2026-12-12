@@ -100,7 +100,9 @@ export const LayersPanel = () => {
       nextElements: readonly ExcalidrawElement[],
       appState: AppState,
     ) => {
-      setElements([...nextElements]);
+      // onChange emits elements *including deleted* (soft deletion), so we
+      // must filter here to keep the layer list in sync with the canvas.
+      setElements(nextElements.filter((el) => !el.isDeleted));
       setSelectedIds({ ...appState.selectedElementIds });
     };
     sync(api.getSceneElements(), api.getAppState());
