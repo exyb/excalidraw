@@ -219,6 +219,15 @@
     "noItems": "No items added yet...",
     "hint_emptyLibrary": "Select an item on canvas to add it here, or install a library from the public repository, below.",
     "hint_emptyPrivateLibrary": "Select an item on canvas to add it here.",
+    "addFromUrl": {
+      "title": "Add library from URL",
+      "shortLabel": "URL",
+      "placeholder": "Paste a .excalidrawlib URL",
+      "add": "Add",
+      "cancel": "Cancel",
+      "importing": "Adding...",
+      "invalidUrl": "Invalid or disallowed library URL. Use a link from excalidraw.com or the official libraries repository."
+    },
     "search": {
       "inputPlaceholder": "Search library",
       "heading": "Library matches",

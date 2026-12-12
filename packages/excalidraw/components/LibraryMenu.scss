@@ -62,10 +62,17 @@
 
   .library-menu-control-buttons {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 0.625rem;
     position: relative;
+
+    // collapsed trigger sits next to the browse button; the expanded form
+    // (a different render branch) takes a full row on its own
+    .library-url-import {
+      flex: 1 1 100%;
+    }
 
     &--at-bottom::before {
       content: "";

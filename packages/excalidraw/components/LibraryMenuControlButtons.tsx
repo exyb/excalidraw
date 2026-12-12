@@ -1,6 +1,7 @@
 import clsx from "clsx";
 
 import LibraryMenuBrowseButton from "./LibraryMenuBrowseButton";
+import { LibraryUrlImport } from "./LibraryUrlImport";
 
 import type { ExcalidrawProps, UIAppState } from "../types";
 
@@ -29,6 +30,7 @@ export const LibraryMenuControlButtons = ({
         libraryReturnUrl={libraryReturnUrl}
         theme={theme}
       />
+      <LibraryUrlImport />
       {children}
     </div>
   );

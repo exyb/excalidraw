@@ -217,6 +217,15 @@
     "noItems": "尚未添加任何项目……",
     "hint_emptyLibrary": "选中画布上的项目添加到此处，或从下方的公共素材库中导入。",
     "hint_emptyPrivateLibrary": "选中画布上的项目添加到此处。",
+    "addFromUrl": {
+      "title": "通过 URL 添加素材库",
+      "shortLabel": "URL",
+      "placeholder": "粘贴 .excalidrawlib 链接",
+      "add": "添加",
+      "cancel": "取消",
+      "importing": "添加中…",
+      "invalidUrl": "素材库链接无效或不被允许，请使用来自 excalidraw.com 或官方素材库仓库的链接。"
+    },
     "search": {
       "inputPlaceholder": "搜索库",
       "heading": "匹配的库",
