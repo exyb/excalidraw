@@ -108,6 +108,20 @@ export class AppSelectionTool {
     pointerDownState: PointerDownState,
   ): boolean => {
     if (isSelectionLikeTool(this.app.state.activeTool.type)) {
+      // Record transparent-interior hits on pointer-down: the tool active at
+      // pointer-up may differ (e.g. the text tool switches back to selection),
+      // and a drag from the inside must still start a box selection.
+      if (this.app.state.activeTool.type === "selection") {
+        const { x, y } = pointerDownState.origin;
+        const hitMightBeLocked = this.app.getElementAtPosition(x, y, {
+          includeLockedElements: true,
+          includeInterior: true,
+        });
+        pointerDownState.hit.interiorElement = hitMightBeLocked?.locked
+          ? null
+          : this.app.getElementAtPosition(x, y, { includeInterior: true });
+      }
+
       if (this.app.duplicate.hitEditedElement(pointerDownState)) {
         return false;
       }
@@ -1316,7 +1330,10 @@ export class AppSelectionTool {
     pointerDownState: PointerDownState,
     elementsMap: NonDeletedSceneElementsMap,
   ): boolean => {
-    const hitElement = pointerDownState.hit.element;
+    let hitElement = pointerDownState.hit.element;
+    // Set when the shape was found by the interior hit test, so the later
+    // "only hit the bounding box" check doesn't clear the new selection.
+    let selectedFromInterior = false;
 
     // alt-click: select the element below the selected one
     const cycleTarget =
@@ -1325,6 +1342,23 @@ export class AppSelectionTool {
         : null;
     if (cycleTarget) {
       this.app.selection.select(cycleTarget);
+    }
+
+    // Clicking inside a transparent shape should select it. The hit was
+    // recorded on pointer-down, so drags stay box selections and a tool that
+    // switched back to selection in the meantime cannot trigger this.
+    if (
+      !cycleTarget &&
+      !hitElement &&
+      !pointerDownState.drag.hasOccurred &&
+      !pointerDownState.boxSelection.hasOccurred &&
+      !pointerDownState.hit.wasAddedToSelection &&
+      !this.app.state.isResizing &&
+      !this.app.state.selectedLinearElement?.isEditing &&
+      pointerDownState.hit.interiorElement
+    ) {
+      hitElement = pointerDownState.hit.interiorElement;
+      selectedFromInterior = true;
     }
 
     if (
@@ -1415,6 +1449,7 @@ export class AppSelectionTool {
 
     if (
       !cycleTarget &&
+      !selectedFromInterior &&
       // do not clear selection if lasso is active
       this.app.state.activeTool.type !== "lasso" &&
       // not elbow midpoint dragged

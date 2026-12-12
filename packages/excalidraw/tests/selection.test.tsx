@@ -2030,3 +2030,76 @@ describe("deselecting", () => {
     expect(h.state.selectedGroupIds).toEqual({});
   });
 });
+
+describe("selecting transparent shapes by clicking their interior", () => {
+  beforeAll(() => {
+    mockBoundingClientRect();
+  });
+
+  afterAll(() => {
+    restoreOriginalGetBoundingClientRect();
+  });
+
+  it("selects a transparent rectangle when clicking inside its outline", async () => {
+    await render(<Excalidraw />);
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      backgroundColor: "transparent",
+    });
+    API.setElements([rect]);
+
+    expect(
+      h.app.getElementAtPosition(50, 50, { includeInterior: true })?.id,
+    ).toBe(rect.id);
+
+    mouse.clickAt(50, 50);
+
+    assertSelectedElements([rect.id]);
+  });
+
+  it("selects the topmost transparent shape containing the point", async () => {
+    await render(<Excalidraw />);
+    const bottom = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      backgroundColor: "transparent",
+    });
+    const top = API.createElement({
+      type: "ellipse",
+      x: 20,
+      y: 20,
+      width: 60,
+      height: 60,
+      backgroundColor: "transparent",
+    });
+    API.setElements([bottom, top]);
+
+    mouse.clickAt(50, 50);
+
+    assertSelectedElements([top.id]);
+  });
+
+  it("does not select a shape when clicking outside its outline", async () => {
+    await render(<Excalidraw />);
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      backgroundColor: "transparent",
+    });
+    API.setElements([rect]);
+
+    mouse.clickAt(150, 150);
+
+    assertSelectedElements();
+  });
+});

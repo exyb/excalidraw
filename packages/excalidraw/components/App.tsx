@@ -5946,6 +5946,8 @@ class App extends React.Component<AppProps, AppState> {
         }
     ) & {
       preferSelected?: boolean;
+      /** Treat a point inside a transparent shape's outline as a hit. */
+      includeInterior?: boolean;
     },
   ): NonDeleted<ExcalidrawElement> | null {
     let allHitElements: NonDeleted<ExcalidrawElement>[] = [];
@@ -5955,6 +5957,7 @@ class App extends React.Component<AppProps, AppState> {
       allHitElements = this.getElementsAtPosition(x, y, {
         includeBoundTextElement: opts?.includeBoundTextElement,
         includeLockedElements: opts?.includeLockedElements,
+        includeInterior: opts?.includeInterior,
       });
     }
 
@@ -5978,6 +5981,7 @@ class App extends React.Component<AppProps, AppState> {
         // this also avoids the need to update past tests
         threshold: this.getElementHitThreshold(elementWithHighestZIndex) / 2,
         elementsMap: this.scene.getNonDeletedElementsMap(),
+        overrideShouldTestInside: opts?.includeInterior ?? false,
         frameNameBound: isFrameLikeElement(elementWithHighestZIndex)
           ? this.frameNameBoundsCache.get(elementWithHighestZIndex)
           : null,
@@ -5999,6 +6003,7 @@ class App extends React.Component<AppProps, AppState> {
     opts?: {
       includeBoundTextElement?: boolean;
       includeLockedElements?: boolean;
+      includeInterior?: boolean;
     },
   ): NonDeleted<ExcalidrawElement>[] {
     const iframeLikes: Ordered<NonDeleted<ExcalidrawIframeLikeElement>>[] = [];
@@ -6015,7 +6020,17 @@ class App extends React.Component<AppProps, AppState> {
                   !(isTextElement(element) && element.containerId)),
             )
     )
-      .filter((el) => this.hitElement(x, y, el))
+      .filter((el) =>
+        this.hitElement(
+          x,
+          y,
+          el,
+          // Interior hits come from the real outline; a selected element's
+          // bounding box would otherwise swallow clicks in its empty corners.
+          !opts?.includeInterior,
+          opts?.includeInterior ?? false,
+        ),
+      )
       .filter((element) => !this.isClippedByFrameAt(x, y, element))
       .filter((el) => {
         // The parameter elements comes ordered from lower z-index to higher.
@@ -6074,6 +6089,7 @@ class App extends React.Component<AppProps, AppState> {
     y: number,
     element: NonDeletedExcalidrawElement,
     considerBoundingBox = true,
+    testInside = false,
   ) {
     // if the element is selected, then hit test is done against its bounding box
     if (
@@ -6110,6 +6126,7 @@ class App extends React.Component<AppProps, AppState> {
       element,
       threshold: this.getElementHitThreshold(element),
       elementsMap: this.scene.getNonDeletedElementsMap(),
+      overrideShouldTestInside: testInside,
       frameNameBound: isFrameLikeElement(element)
         ? this.frameNameBoundsCache.get(element)
         : null,
@@ -8162,6 +8179,7 @@ class App extends React.Component<AppProps, AppState> {
       },
       hit: {
         element: null,
+        interiorElement: null,
         allHitElements: [],
         wasAddedToSelection: false,
         cycleTarget: null,

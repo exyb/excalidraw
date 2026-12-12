@@ -1387,6 +1387,9 @@ export type PointerDownState = Readonly<{
     // The element the pointer is "hitting", is determined on the initial
     // pointer down event
     element: NonDeleted<ExcalidrawElement> | null;
+    // A shape hit only through its transparent interior, recorded on
+    // pointer-down and applied on pointer-up if the gesture was a click.
+    interiorElement: NonDeleted<ExcalidrawElement> | null;
     // The elements the pointer is "hitting", is determined on the initial
     // pointer down event
     allHitElements: NonDeleted<ExcalidrawElement>[];
