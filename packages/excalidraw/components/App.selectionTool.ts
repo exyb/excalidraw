@@ -1347,17 +1347,42 @@ export class AppSelectionTool {
     // Clicking inside a transparent shape should select it. The hit was
     // recorded on pointer-down, so drags stay box selections and a tool that
     // switched back to selection in the meantime cannot trigger this.
+    //
+    // When an outer shape is already selected, its bounding box covers the
+    // interior of nested shapes, so `hit.element` is the outer shape even
+    // though the click is really on the inner shape. Detect that case (hit
+    // only on the selected shape's bounding box) and prefer the interior hit.
+    const interiorTarget = pointerDownState.hit.interiorElement;
+    const hitElementIsBoundingBoxOnly =
+      !!hitElement &&
+      hitElementBoundingBoxOnly(
+        {
+          point: pointFrom(
+            pointerDownState.origin.x,
+            pointerDownState.origin.y,
+          ),
+          element: hitElement,
+          elementsMap,
+          threshold: this.app.getElementHitThreshold(hitElement),
+          frameNameBound: isFrameLikeElement(hitElement)
+            ? this.app.frameNameBoundsCache.get(hitElement)
+            : null,
+        },
+        elementsMap,
+      );
     if (
       !cycleTarget &&
-      !hitElement &&
+      (!hitElement ||
+        (hitElementIsBoundingBoxOnly &&
+          interiorTarget?.id !== hitElement.id)) &&
       !pointerDownState.drag.hasOccurred &&
       !pointerDownState.boxSelection.hasOccurred &&
       !pointerDownState.hit.wasAddedToSelection &&
       !this.app.state.isResizing &&
       !this.app.state.selectedLinearElement?.isEditing &&
-      pointerDownState.hit.interiorElement
+      interiorTarget
     ) {
-      hitElement = pointerDownState.hit.interiorElement;
+      hitElement = interiorTarget;
       selectedFromInterior = true;
     }
 

@@ -2086,6 +2086,82 @@ describe("selecting transparent shapes by clicking their interior", () => {
     assertSelectedElements([top.id]);
   });
 
+  it("selects an inner transparent shape when an outer shape is selected", async () => {
+    await render(<Excalidraw />);
+    const outer = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 200,
+      backgroundColor: "transparent",
+    });
+    const inner = API.createElement({
+      type: "rectangle",
+      x: 50,
+      y: 50,
+      width: 100,
+      height: 100,
+      backgroundColor: "transparent",
+    });
+    API.setElements([outer, inner]);
+    // select the outer shape first
+    act(() => {
+      h.app.updateScene({
+        appState: { selectedElementIds: { [outer.id]: true } },
+      });
+    });
+    assertSelectedElements([outer.id]);
+
+    // click the interior of the inner shape (not its border)
+    mouse.clickAt(100, 100);
+
+    assertSelectedElements([inner.id]);
+  });
+
+  it("selects the correct nested shape when the outer shape is selected", async () => {
+    await render(<Excalidraw />);
+    // A encloses B encloses C (as in a stacked-card layout)
+    const a = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 300,
+      height: 300,
+      backgroundColor: "transparent",
+    });
+    const b = API.createElement({
+      type: "rectangle",
+      x: 50,
+      y: 50,
+      width: 200,
+      height: 150,
+      backgroundColor: "transparent",
+    });
+    const c = API.createElement({
+      type: "rectangle",
+      x: 100,
+      y: 90,
+      width: 80,
+      height: 60,
+      backgroundColor: "transparent",
+    });
+    API.setElements([a, b, c]);
+    act(() => {
+      h.app.updateScene({
+        appState: { selectedElementIds: { [a.id]: true } },
+      });
+    });
+
+    // click inside B but outside C, and outside B's border
+    mouse.clickAt(220, 90);
+    assertSelectedElements([b.id]);
+
+    // with B selected, click inside C -> select C
+    mouse.clickAt(140, 120);
+    assertSelectedElements([c.id]);
+  });
+
   it("does not select a shape when clicking outside its outline", async () => {
     await render(<Excalidraw />);
     const rect = API.createElement({
