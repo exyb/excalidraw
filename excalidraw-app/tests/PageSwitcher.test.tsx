@@ -1,4 +1,8 @@
 import { Excalidraw, useExcalidrawAPI } from "@excalidraw/excalidraw";
+import {
+  render as renderWithoutWait,
+  waitFor as waitForWithoutLoadCheck,
+} from "@testing-library/react";
 import { vi } from "vitest";
 
 import {
@@ -43,8 +47,13 @@ const PageSwitcherBridge = () => {
   return instance ? <PageSwitcher excalidrawAPI={instance} /> : null;
 };
 
-const TestApp = () => (
+const TestApp = ({
+  initialData,
+}: {
+  initialData?: Promise<any> | (() => Promise<any>);
+}) => (
   <Excalidraw
+    initialData={initialData}
     onExcalidrawAPI={(next) => {
       api = next;
     }}
@@ -158,5 +167,30 @@ describe("Test PageSwitcher", () => {
       expect(document.querySelector(".ai-pages__rename")).toBeNull(),
     );
     expect(renameMcpScene).not.toHaveBeenCalled();
+  });
+
+  it("waits for the initial scene before restoring the remembered page", async () => {
+    activateDocumentSession();
+    let resolveInitialData!: (data: any) => void;
+    const initialData = new Promise<any>((resolve) => {
+      resolveInitialData = resolve;
+    });
+
+    // The shared `render` helper waits for the initial scene, which would
+    // deadlock a test that deliberately holds `initialData` pending.
+    renderWithoutWait(<TestApp initialData={initialData} />);
+    await waitForWithoutLoadCheck(() => expect(api).not.toBeNull());
+
+    // The switcher is mounted, but the editor is still loading. Restoring the
+    // page now would be overwritten by the initial scene and leave stale
+    // breadcrumbs behind.
+    expect(getMcpScene).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveInitialData({ elements: [], appState: { name: "来自文件" } });
+    });
+
+    await waitFor(() => expect(getMcpScene).toHaveBeenCalledWith("默认页面"));
+    await waitFor(() => expect(docCrumb()?.textContent).toBe("来自文件"));
   });
 });

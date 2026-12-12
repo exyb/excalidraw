@@ -127,8 +127,36 @@ export const PageSwitcher = ({
 
   useEffect(() => {
     let cancelled = false;
+    let unsubscribeReady: (() => void) | null = null;
+
+    // PageSwitcher mounts as soon as the imperative API exists, which is
+    // before Excalidraw applies `initialData`. Restoring a page at that point
+    // gets overwritten by the initial scene and leaves the breadcrumbs
+    // describing a document that was never actually loaded.
+    const waitForSceneReady = () =>
+      new Promise<void>((resolve) => {
+        if (!excalidrawAPI.getAppState().isLoading) {
+          resolve();
+          return;
+        }
+        unsubscribeReady = excalidrawAPI.onChange((_elements, appState) => {
+          if (!appState.isLoading) {
+            unsubscribeReady?.();
+            unsubscribeReady = null;
+            resolve();
+          }
+        });
+      });
+
     (async () => {
       try {
+        await waitForSceneReady();
+        if (cancelled) {
+          return;
+        }
+        // Refresh from the API after initialization so a cold scratch canvas
+        // never keeps a stale name from the previous document.
+        setDocName(excalidrawAPI.getName() || UNTITLED);
         const { scenes } = await listMcpScenes();
         if (cancelled) {
           return;
@@ -190,6 +218,7 @@ export const PageSwitcher = ({
     window.addEventListener("beforeunload", beforeUnload);
     return () => {
       cancelled = true;
+      unsubscribeReady?.();
       window.removeEventListener("beforeunload", beforeUnload);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
