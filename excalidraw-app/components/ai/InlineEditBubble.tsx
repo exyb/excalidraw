@@ -12,16 +12,20 @@ import { runEdit } from "./aiEdit";
 
 import type { AIMessage } from "./aiApi";
 
-/** Rendered width of the bubble; also used for clamping it into the viewport. */
+/** Rendered width of the dialog; also used for clamping it into the viewport. */
 const BUBBLE_WIDTH = 320;
-/** Gap between the selection's edge and the bubble. */
+/** Width of the compact trigger shown before the dialog is opened. */
+const TRIGGER_WIDTH = 104;
+/** Gap between the selection's edge and the floating UI. */
 const ANCHOR_GAP = 14;
-/** Room the bubble needs above the selection before it flips below. */
+/** Room the dialog needs above the selection before it flips below. */
 const MIN_SPACE_ABOVE = 104;
+/** The trigger is much shorter, so it can sit closer to the selection. */
+const TRIGGER_SPACE_ABOVE = 42;
 
 /**
- * Compact "灵感修改" input that floats next to the current selection so a shape
- * can be tweaked without opening the full panel.
+ * Floating "灵感修改" UI anchored to the current selection. It starts as a
+ * compact trigger and only opens the edit dialog when the user clicks it.
  */
 export const InlineEditBubble = ({
   excalidrawAPI,
@@ -36,7 +40,8 @@ export const InlineEditBubble = ({
   const [status, setStatus] = useState("");
   // Bumped after every applied edit so the bubble re-anchors to the new bounds.
   const [revision, setRevision] = useState(0);
-  const [dismissedFor, setDismissedFor] = useState<string | null>(null);
+  // Selecting a shape only reveals the trigger; the dialog opens on demand.
+  const [expanded, setExpanded] = useState(false);
 
   // Selected ids only change on an actual selection change, so this doubles as
   // the identity of "the current selection".
@@ -75,15 +80,13 @@ export const InlineEditBubble = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [excalidrawAPI, selectionKey, layoutKey, revision]);
 
-  // A fresh selection starts a fresh conversation. Deselecting also clears any
-  // dismissal, so re-selecting the same shape brings the bubble back.
+  // A fresh selection starts a fresh conversation, collapsed back to the
+  // trigger so the dialog never pops up on its own.
   useEffect(() => {
+    setExpanded(false);
     setMessages([]);
     setStatus("");
     setPrompt("");
-    if (!selectionKey) {
-      setDismissedFor(null);
-    }
   }, [selectionKey]);
 
   const position = useMemo(() => {
@@ -103,7 +106,10 @@ export const InlineEditBubble = ({
 
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const width = Math.min(BUBBLE_WIDTH, viewportWidth - 16);
+    const width = Math.min(
+      expanded ? BUBBLE_WIDTH : TRIGGER_WIDTH,
+      viewportWidth - 16,
+    );
     const centerX = (topLeft.x + bottomRight.x) / 2;
     const left = Math.min(
       Math.max(centerX - width / 2, 8),
@@ -111,28 +117,47 @@ export const InlineEditBubble = ({
     );
 
     // Prefer above the selection; flip below when there is no room. When placed
-    // above, the bubble is anchored by its bottom edge (translateY(-100%)) so a
-    // growing status line expands away from the shape instead of over it.
-    const placement =
-      topLeft.y - ANCHOR_GAP > MIN_SPACE_ABOVE ? "above" : "below";
+    // above, the floating UI is anchored by its bottom edge (translateY(-100%))
+    // so a growing status line expands away from the shape instead of over it.
+    const spaceAbove = expanded ? MIN_SPACE_ABOVE : TRIGGER_SPACE_ABOVE;
+    const placement = topLeft.y - ANCHOR_GAP > spaceAbove ? "above" : "below";
     const top =
       placement === "above"
         ? topLeft.y - ANCHOR_GAP
-        : Math.min(bottomRight.y + ANCHOR_GAP, viewportHeight - 140);
+        : Math.min(
+            bottomRight.y + ANCHOR_GAP,
+            viewportHeight - (expanded ? 140 : 48),
+          );
 
     return { left, top, width, placement };
     // `layoutKey` invalidates on scroll/zoom even though the bounds come from
     // the (non-reactive) scene elements.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [excalidrawAPI, selectedElements, layoutKey]);
+  }, [excalidrawAPI, selectedElements, layoutKey, expanded]);
 
-  if (
-    !position ||
-    obstructed ||
-    dismissedFor === selectionKey ||
-    !selectionKey
-  ) {
+  if (!position || obstructed || !selectionKey) {
     return null;
+  }
+
+  if (!expanded) {
+    return (
+      <button
+        className="ai-bubble-trigger"
+        style={{
+          left: position.left,
+          top: position.top,
+          width: position.width,
+          transform:
+            position.placement === "above" ? "translateY(-100%)" : undefined,
+        }}
+        onClick={() => setExpanded(true)}
+        title="灵感修改"
+        aria-label="打开灵感修改"
+      >
+        <span aria-hidden="true">✨</span>
+        <span>灵感修改</span>
+      </button>
+    );
   }
 
   const submit = async () => {
@@ -194,9 +219,9 @@ export const InlineEditBubble = ({
         </button>
         <button
           className="ai-bubble__icon"
-          onClick={() => setDismissedFor(selectionKey)}
-          title="关闭"
-          aria-label="关闭"
+          onClick={() => setExpanded(false)}
+          title="收起"
+          aria-label="收起"
         >
           ×
         </button>
@@ -215,7 +240,7 @@ export const InlineEditBubble = ({
               submit();
             } else if (event.key === "Escape") {
               event.preventDefault();
-              setDismissedFor(selectionKey);
+              setExpanded(false);
             }
             // Keep canvas shortcuts (delete, arrows…) from firing while typing.
             event.stopPropagation();
