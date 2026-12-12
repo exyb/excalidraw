@@ -76,12 +76,12 @@ describe("Test PageSwitcher", () => {
     window.localStorage.removeItem(AI_CURRENT_PAGE_KEY);
   });
 
-  // Most tests exercise an already-open document, which is what the session
-  // flag stands for. A cold start is covered separately below.
+  // Mounting the switcher only lists pages now; a page is loaded only when the
+  // user explicitly clicks it. Tests that need an active session still set the
+  // flag so the rename flows behave the same way.
   const renderWithActiveDocument = async () => {
     activateDocumentSession();
     await render(<TestApp />);
-    await waitFor(() => expect(pageCrumb()?.textContent).toContain("默认页面"));
   };
 
   it("stays on a scratch document on a cold start", async () => {
@@ -157,9 +157,12 @@ describe("Test PageSwitcher", () => {
       document.querySelector<HTMLButtonElement>(".ai-pages__item")!,
     );
 
-    const input = await waitFor(
-      () => document.querySelector<HTMLInputElement>(".ai-pages__rename")!,
-    );
+    const input = await waitFor(() => {
+      const found =
+        document.querySelector<HTMLInputElement>(".ai-pages__rename");
+      expect(found).not.toBeNull();
+      return found!;
+    });
     fireEvent.change(input, { target: { value: "不该保存" } });
     fireEvent.keyDown(input, { key: "Escape" });
 
@@ -169,7 +172,7 @@ describe("Test PageSwitcher", () => {
     expect(renameMcpScene).not.toHaveBeenCalled();
   });
 
-  it("waits for the initial scene before restoring the remembered page", async () => {
+  it("does not restore a page automatically when the scene becomes ready", async () => {
     activateDocumentSession();
     let resolveInitialData!: (data: any) => void;
     const initialData = new Promise<any>((resolve) => {
@@ -181,16 +184,16 @@ describe("Test PageSwitcher", () => {
     renderWithoutWait(<TestApp initialData={initialData} />);
     await waitForWithoutLoadCheck(() => expect(api).not.toBeNull());
 
-    // The switcher is mounted, but the editor is still loading. Restoring the
-    // page now would be overwritten by the initial scene and leave stale
-    // breadcrumbs behind.
     expect(getMcpScene).not.toHaveBeenCalled();
 
     await act(async () => {
       resolveInitialData({ elements: [], appState: { name: "来自文件" } });
     });
 
-    await waitFor(() => expect(getMcpScene).toHaveBeenCalledWith("默认页面"));
+    // The breadcrumb follows the scene that Excalidraw actually restored, but
+    // no AI page is pushed over it without an explicit user action.
     await waitFor(() => expect(docCrumb()?.textContent).toBe("来自文件"));
+    expect(getMcpScene).not.toHaveBeenCalled();
+    expect(pageCrumb()?.textContent).toContain("页面");
   });
 });

@@ -237,8 +237,16 @@ const initializeScene = async (opts: {
   // last page, so without this guard every launch would restore the previous
   // file name and page. A reload in the same tab is different: sessionStorage
   // remembers that the tab is working on a real document and keeps it.
+  // An empty persisted scene is also scratch: Tauri can keep the session flag
+  // and document name from a previous run while the canvas itself is empty,
+  // which would otherwise show a title with no content behind it.
+  const hasPersistedElements =
+    Array.isArray(localDataState?.elements) &&
+    localDataState.elements.length > 0;
   const isScratchDocument =
-    !isExternalScene && !externalUrlMatch && !isDocumentSessionActive();
+    !isExternalScene &&
+    !externalUrlMatch &&
+    (!isDocumentSessionActive() || !hasPersistedElements);
 
   if (isScratchDocument) {
     clearPersistedScene();

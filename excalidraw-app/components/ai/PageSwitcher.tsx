@@ -127,84 +127,15 @@ export const PageSwitcher = ({
 
   useEffect(() => {
     let cancelled = false;
-    let unsubscribeReady: (() => void) | null = null;
-
-    // PageSwitcher mounts as soon as the imperative API exists, which is
-    // before Excalidraw applies `initialData`. Restoring a page at that point
-    // gets overwritten by the initial scene and leaves the breadcrumbs
-    // describing a document that was never actually loaded.
-    const waitForSceneReady = () =>
-      new Promise<void>((resolve) => {
-        if (!excalidrawAPI.getAppState().isLoading) {
-          resolve();
-          return;
-        }
-        unsubscribeReady = excalidrawAPI.onChange((_elements, appState) => {
-          if (!appState.isLoading) {
-            unsubscribeReady?.();
-            unsubscribeReady = null;
-            resolve();
-          }
-        });
-      });
-
+    // Only fetch the page list on mount. Restoring a page must be an explicit
+    // user action: doing it automatically would overwrite whatever scene
+    // Excalidraw just restored from localStorage or from an opened file, and
+    // leave the breadcrumbs describing a document that isn't on the canvas.
     (async () => {
       try {
-        await waitForSceneReady();
-        if (cancelled) {
-          return;
-        }
-        // Refresh from the API after initialization so a cold scratch canvas
-        // never keeps a stale name from the previous document.
-        setDocName(excalidrawAPI.getName() || UNTITLED);
         const { scenes } = await listMcpScenes();
-        if (cancelled) {
-          return;
-        }
-        setPages(scenes);
-
-        // A cold launch must stay on the scratch document: only list the
-        // available pages, never load one over the blank canvas.
-        if (!isDocumentSessionActive()) {
-          return;
-        }
-
-        const remembered =
-          (() => {
-            try {
-              return window.localStorage.getItem(CURRENT_KEY);
-            } catch {
-              return null;
-            }
-          })() || "";
-        const initial =
-          scenes.find((scene) => scene.name === remembered) || scenes[0];
-        if (initial) {
-          await loadPage(initial.name);
-        } else {
-          // 没有任何页面时，把画布现有内容作为第一个页面保存下来，避免丢失
-          const existing = excalidrawAPI.getSceneElements();
-          const created = await createMcpScene("默认页面");
-          if (existing.length) {
-            const appState = excalidrawAPI.getAppState();
-            await saveMcpScene(created.name, {
-              type: "excalidraw",
-              version: 2,
-              source: "excalidraw-ai-pages",
-              elements: existing,
-              appState: {
-                viewBackgroundColor: appState.viewBackgroundColor,
-                name: appState.name,
-              },
-              files: excalidrawAPI.getFiles() as any,
-            });
-          }
-          const fresh = await listMcpScenes();
-          if (cancelled) {
-            return;
-          }
-          setPages(fresh.scenes);
-          await loadPage(created.name);
+        if (!cancelled) {
+          setPages(scenes);
         }
       } catch (error: any) {
         if (!cancelled) {
@@ -218,7 +149,6 @@ export const PageSwitcher = ({
     window.addEventListener("beforeunload", beforeUnload);
     return () => {
       cancelled = true;
-      unsubscribeReady?.();
       window.removeEventListener("beforeunload", beforeUnload);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
