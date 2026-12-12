@@ -4,6 +4,7 @@ import React from "react";
 import {
   CLASSES,
   DEFAULT_SIDEBAR,
+  LAYERS_SIDEBAR_TAB,
   TOOL_TYPE,
   arrayToMap,
   capitalizeString,
@@ -61,7 +62,7 @@ import {
   useStylesPanelMode,
 } from "./App.context";
 import { OverwriteConfirmDialog } from "./OverwriteConfirm/OverwriteConfirm";
-import { sidebarRightIcon } from "./icons";
+import { LayersIcon, sidebarRightIcon } from "./icons";
 import { DefaultSidebar } from "./DefaultSidebar";
 import { TTDDialog } from "./TTDDialog/TTDDialog";
 import { Stats } from "./Stats";
@@ -811,6 +812,13 @@ const LayerUI = ({
               }
             }}
             tab={DEFAULT_SIDEBAR.defaultTab}
+          />
+          <DefaultSidebar.Trigger
+            __fallback
+            className="layers-sidebar-trigger"
+            icon={LayersIcon}
+            title={t("layers.title")}
+            tab={LAYERS_SIDEBAR_TAB}
           />
         </>
       )}

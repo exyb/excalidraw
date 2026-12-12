@@ -235,6 +235,17 @@
     "frames": "Frames",
     "texts": "Texts"
   },
+  "layers": {
+    "title": "Layers",
+    "empty": "No elements yet. Draw something to see it here.",
+    "dragToReorder": "Drag to reorder",
+    "locked": "Locked",
+    "hint": "Layers are ordered from bottom to top. Drag to change the order.",
+    "sendToBack": "Send to back",
+    "sendBackward": "Send backward",
+    "bringForward": "Bring forward",
+    "bringToFront": "Bring to front"
+  },
   "buttons": {
     "clearReset": "Reset the canvas",
     "exportJSON": "Export to file",

@@ -233,6 +233,17 @@
     "frames": "画框",
     "texts": "文本"
   },
+  "layers": {
+    "title": "图层",
+    "empty": "画布上还没有元素，绘制后即可在此查看。",
+    "dragToReorder": "拖动以调整顺序",
+    "locked": "已锁定",
+    "hint": "图层按从下到上的顺序排列，拖动可调整顺序。",
+    "sendToBack": "置于底层",
+    "sendBackward": "下移一层",
+    "bringForward": "上移一层",
+    "bringToFront": "置于顶层"
+  },
   "buttons": {
     "clearReset": "重置画布",
     "exportJSON": "导出为文件",
