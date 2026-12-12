@@ -45,6 +45,36 @@ const writeFlag = (
 };
 
 /**
+ * Whether the app should restore the last autosaved scene on startup. This is
+ * a user preference stored in localStorage so it survives app restarts and is
+ * deliberately not touched by `clearPersistedScene()`.
+ */
+export const isRestoreLastFileEnabled = (): boolean => {
+  if (typeof window === "undefined") {
+    return true;
+  }
+  try {
+    const value = window.localStorage.getItem(STORAGE_KEYS.RESTORE_LAST_FILE);
+    // Default to restoring: after an explicit "open file" the user expects the
+    // same document and title to be there on the next launch.
+    return value === null || value === "1";
+  } catch {
+    return true;
+  }
+};
+
+export const setRestoreLastFileEnabled = (enabled: boolean) => {
+  try {
+    window.localStorage.setItem(
+      STORAGE_KEYS.RESTORE_LAST_FILE,
+      enabled ? "1" : "0",
+    );
+  } catch {
+    // ignore storage failures
+  }
+};
+
+/**
  * Tauri keeps `sessionStorage` alive across app launches, so a persisted
  * session flag alone would make every cold start look like a reload of the
  * previous document. A fresh window navigation is the reliable signal for a

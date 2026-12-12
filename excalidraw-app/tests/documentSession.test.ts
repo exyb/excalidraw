@@ -6,6 +6,8 @@ import {
   clearPersistedScene,
   DOCUMENT_SESSION_KEY,
   isDocumentSessionActive,
+  isRestoreLastFileEnabled,
+  setRestoreLastFileEnabled,
 } from "../documentSession";
 
 const setNavigationType = (type: string | undefined) =>
@@ -39,6 +41,19 @@ describe("documentSession", () => {
     window.sessionStorage.setItem(DOCUMENT_SESSION_KEY, "1");
 
     expect(isDocumentSessionActive()).toBe(true);
+  });
+
+  it("defaults to restoring the last file and keeps the preference on clear", () => {
+    expect(isRestoreLastFileEnabled()).toBe(true);
+
+    setRestoreLastFileEnabled(false);
+    expect(isRestoreLastFileEnabled()).toBe(false);
+
+    clearPersistedScene();
+    expect(isRestoreLastFileEnabled()).toBe(false);
+
+    setRestoreLastFileEnabled(true);
+    expect(isRestoreLastFileEnabled()).toBe(true);
   });
 
   it("clears persisted scene data and the session marker together", () => {

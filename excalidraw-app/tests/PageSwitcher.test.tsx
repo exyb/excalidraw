@@ -172,6 +172,29 @@ describe("Test PageSwitcher", () => {
     expect(renameMcpScene).not.toHaveBeenCalled();
   });
 
+  it("detaches from the AI page when a local file is opened", async () => {
+    await render(<TestApp />);
+
+    fireEvent.click(pageCrumb()!);
+    fireEvent.click(
+      document.querySelector<HTMLButtonElement>(".ai-pages__item")!,
+    );
+    await waitFor(() => expect(pageCrumb()?.textContent).toContain("默认页面"));
+    expect(window.localStorage.getItem(AI_CURRENT_PAGE_KEY)).toBe("默认页面");
+
+    act(() => {
+      api!.updateScene({
+        appState: {
+          fileHandle: { path: "/tmp/test.excalidraw", name: "test.excalidraw" },
+        } as any,
+      });
+    });
+
+    await waitFor(() => expect(pageCrumb()?.textContent).toContain("页面"));
+    expect(pageCrumb()?.textContent).not.toContain("默认页面");
+    expect(window.localStorage.getItem(AI_CURRENT_PAGE_KEY)).toBeNull();
+  });
+
   it("does not restore a page automatically when the scene becomes ready", async () => {
     activateDocumentSession();
     let resolveInitialData!: (data: any) => void;

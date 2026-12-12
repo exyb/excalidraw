@@ -62,6 +62,27 @@ export const PageSwitcher = ({
     },
   );
 
+  // Opening a local file switches the canvas to a different document. Detach
+  // from the AI page so later autosaves don't write the opened file's content
+  // into the previously selected page.
+  useOnExcalidrawStateChange(
+    (appState) => appState.fileHandle,
+    (fileHandle) => {
+      if (!fileHandle) {
+        return;
+      }
+      setCurrent("");
+      setOpen(false);
+      setRenameTarget(null);
+      switchLock.current = false;
+      try {
+        window.localStorage.removeItem(CURRENT_KEY);
+      } catch {
+        // ignore storage failures
+      }
+    },
+  );
+
   // 状态提示只作短暂反馈，到点自动消失，避免一直盖在工具栏上
   useEffect(() => {
     if (!status) {
