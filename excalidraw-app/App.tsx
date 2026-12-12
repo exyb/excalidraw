@@ -8,7 +8,6 @@ import {
   useEditorInterface,
   ExcalidrawAPIProvider,
   useExcalidrawAPI,
-  useOnExcalidrawStateChange,
 } from "@excalidraw/excalidraw";
 import { trackEvent } from "@excalidraw/excalidraw/analytics";
 import { getDefaultAppState } from "@excalidraw/excalidraw/appState";
@@ -80,7 +79,6 @@ import type { ResolvablePromise } from "@excalidraw/common/utils";
 import CustomStats from "./CustomStats";
 import { createCloseFileAction } from "./closeFileAction";
 import {
-  activateDocumentSession,
   clearPersistedScene,
   closeCurrentFile,
   isRestoreLastFileEnabled,
@@ -405,26 +403,6 @@ const ExcalidrawWrapper = () => {
   const [langCode, setLangCode] = useAppLangCode();
 
   const editorInterface = useEditorInterface();
-
-  // As soon as the canvas is tied to a real file (opened or saved), keep this
-  // tab on that document across reloads. A scratch document has neither a name
-  // nor a file handle, so a cold launch is never mistaken for one.
-  useOnExcalidrawStateChange(
-    (appState) => appState.name,
-    (name) => {
-      if (name) {
-        activateDocumentSession();
-      }
-    },
-  );
-  useOnExcalidrawStateChange(
-    (appState) => appState.fileHandle,
-    (fileHandle) => {
-      if (fileHandle) {
-        activateDocumentSession();
-      }
-    },
-  );
 
   // Ctrl/Cmd+W closes the file, mirroring the main-menu "Close file" entry.
   // Register through the imperative API so the shortcut flows through the

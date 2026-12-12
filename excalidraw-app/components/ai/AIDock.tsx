@@ -33,10 +33,7 @@ export const AIDock = ({
 
       <div className="ai-dock">
         {panel === "settings" && (
-          <AISettingsPanel
-            excalidrawAPI={excalidrawAPI}
-            onClose={() => setPanel(null)}
-          />
+          <AISettingsPanel onClose={() => setPanel(null)} />
         )}
         {panel === "edit" && (
           <AIEditPanel

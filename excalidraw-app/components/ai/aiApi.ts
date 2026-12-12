@@ -38,12 +38,6 @@ export interface AIMessage {
   content: string;
 }
 
-export interface AISceneSummary {
-  name: string;
-  path: string;
-  modified: number;
-}
-
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${AI_BASE}${path}`, {
     ...init,
@@ -103,54 +97,3 @@ export const beautifySketch = (image: string, prompt: string) =>
     method: "POST",
     body: JSON.stringify({ image, prompt }),
   });
-
-export const listMcpScenes = () =>
-  request<{ scenes: AISceneSummary[] }>("/v1/ai/mcp/scenes");
-
-export const getMcpScene = (name: string) =>
-  request<{
-    type?: string;
-    version?: number;
-    elements: readonly any[];
-    appState?: Record<string, unknown>;
-    files?: Record<string, unknown>;
-  }>(`/v1/ai/mcp/scenes/${encodeURIComponent(name)}`);
-
-export interface AISceneData {
-  type?: string;
-  version?: number;
-  source?: string;
-  elements: readonly any[];
-  appState?: Record<string, unknown>;
-  files?: Record<string, unknown>;
-}
-
-export const createMcpScene = (name: string) =>
-  request<{ name: string; elements: number }>("/v1/ai/mcp/scenes", {
-    method: "POST",
-    body: JSON.stringify({ name }),
-  });
-
-export const saveMcpScene = (name: string, scene: AISceneData) =>
-  request<{ name: string; elements: number }>(
-    `/v1/ai/mcp/scenes/${encodeURIComponent(name)}`,
-    {
-      method: "PUT",
-      body: JSON.stringify(scene),
-    },
-  );
-
-export const deleteMcpScene = (name: string) =>
-  request<{ name: string; deleted: boolean }>(
-    `/v1/ai/mcp/scenes/${encodeURIComponent(name)}`,
-    { method: "DELETE" },
-  );
-
-export const renameMcpScene = (oldName: string, newName: string) =>
-  request<{ name: string; renamed: boolean }>(
-    `/v1/ai/mcp/scenes/${encodeURIComponent(oldName)}`,
-    {
-      method: "PATCH",
-      body: JSON.stringify({ name: newName }),
-    },
-  );

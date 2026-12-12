@@ -21,7 +21,6 @@ import { cacheMermaidChunks } from "../data/cacheMermaidChunks";
 import { TTDIndexedDBAdapter } from "../data/TTDStorage";
 
 import { AIDock } from "./ai/AIDock";
-import { PageSwitcher } from "./ai/PageSwitcher";
 
 import "./ai/ai-ui.scss";
 
@@ -54,8 +53,6 @@ export const AIComponents = ({
 
   return (
     <>
-      <PageSwitcher excalidrawAPI={excalidrawAPI} />
-
       <DiagramToCodePlugin
         generate={async ({ frame, children, onPartial }) => {
           const appState = excalidrawAPI.getAppState();

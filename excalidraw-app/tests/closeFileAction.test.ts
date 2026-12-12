@@ -5,11 +5,6 @@ import { vi } from "vitest";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { createCloseFileAction } from "../closeFileAction";
-import {
-  activateDocumentSession,
-  AI_CURRENT_PAGE_KEY,
-  isDocumentSessionActive,
-} from "../documentSession";
 import { STORAGE_KEYS } from "../app_constants";
 
 const makeApi = () =>
@@ -62,23 +57,25 @@ describe("Ctrl+W close file action", () => {
     );
   });
 
-  it("resets the scene, forgets the session and skips history capture", () => {
+  it("resets the scene, clears persisted data and skips history capture", () => {
     const api = makeApi();
     const action = createCloseFileAction(api);
 
-    activateDocumentSession();
     window.localStorage.setItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, "[]");
-    window.localStorage.setItem(AI_CURRENT_PAGE_KEY, "some-page");
-    expect(isDocumentSessionActive()).toBe(true);
+    window.localStorage.setItem(
+      STORAGE_KEYS.LOCAL_STORAGE_APP_STATE,
+      JSON.stringify({ name: "some-file" }),
+    );
 
     const result = action.perform([], {} as any, null, {} as any);
 
     expect(api.resetScene).toHaveBeenCalledTimes(1);
-    expect(isDocumentSessionActive()).toBe(false);
     expect(
       window.localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS),
     ).toBeNull();
-    expect(window.localStorage.getItem(AI_CURRENT_PAGE_KEY)).toBeNull();
+    expect(
+      window.localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE),
+    ).toBeNull();
     expect(result).toEqual({ captureUpdate: CaptureUpdateAction.NEVER });
   });
 });

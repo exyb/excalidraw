@@ -1,37 +1,17 @@
 import React, { useEffect, useState } from "react";
 
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { getAIConfig, saveAIConfig, testAIConfig } from "./aiApi";
 
-import {
-  getAIConfig,
-  getMcpScene,
-  listMcpScenes,
-  saveAIConfig,
-  testAIConfig,
-} from "./aiApi";
+import type { AIConfig, AIProvider } from "./aiApi";
 
-import type { AISceneSummary, AIConfig, AIProvider } from "./aiApi";
-
-export const AISettingsPanel = ({
-  excalidrawAPI,
-  onClose,
-}: {
-  excalidrawAPI: ExcalidrawImperativeAPI;
-  onClose: () => void;
-}) => {
+export const AISettingsPanel = ({ onClose }: { onClose: () => void }) => {
   const [config, setConfig] = useState<AIConfig | null>(null);
   const [apiKey, setApiKey] = useState("");
   const [status, setStatus] = useState("");
-  const [scenes, setScenes] = useState<AISceneSummary[]>([]);
 
   const refresh = async () => {
     try {
-      const [nextConfig, nextScenes] = await Promise.all([
-        getAIConfig(),
-        listMcpScenes(),
-      ]);
-      setConfig(nextConfig);
-      setScenes(nextScenes.scenes);
+      setConfig(await getAIConfig());
     } catch (error: any) {
       setStatus(`连接 AI 服务失败：${error.message}`);
     }
@@ -90,24 +70,6 @@ export const AISettingsPanel = ({
           ? `连接成功：${result.message}`
           : `连接失败：${result.message}`,
       );
-    } catch (error: any) {
-      setStatus(error.message);
-    }
-  };
-
-  const handleLoadScene = async (name: string) => {
-    setStatus(`载入 ${name}…`);
-    try {
-      const scene = await getMcpScene(name);
-      const files = Object.values(scene.files || {}) as any[];
-      if (files.length) {
-        excalidrawAPI.addFiles(files);
-      }
-      excalidrawAPI.updateScene({
-        elements: scene.elements as any,
-        appState: { ...(scene.appState || {}), selectedElementIds: {} } as any,
-      });
-      setStatus(`已载入 ${name}`);
     } catch (error: any) {
       setStatus(error.message);
     }
@@ -296,7 +258,7 @@ export const AISettingsPanel = ({
         </button>
       </div>
 
-      <div className="ai-scenes">
+      <div className="ai-panel__section">
         <div className="ai-panel__title">内置 MCP</div>
         <p className="ai-panel__hint">{config.mcpEndpoint}</p>
         <div className="ai-panel__row">
@@ -307,22 +269,6 @@ export const AISettingsPanel = ({
             复制 MCP 配置
           </button>
         </div>
-        {scenes.length > 0 && (
-          <>
-            <p className="ai-panel__hint">MCP 生成的场景：</p>
-            {scenes.map((scene) => (
-              <div className="ai-scene" key={scene.name}>
-                <span>{scene.name}</span>
-                <button
-                  className="ai-panel__button ai-panel__button--ghost"
-                  onClick={() => handleLoadScene(scene.name)}
-                >
-                  载入
-                </button>
-              </div>
-            ))}
-          </>
-        )}
       </div>
 
       <p className="ai-panel__hint">
