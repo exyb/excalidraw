@@ -15,7 +15,7 @@ export const AI_CURRENT_PAGE_KEY = "excalidraw-ai-pages-current";
  * the same document) but not a fresh app launch, which is exactly the lifetime
  * we want for "this tab is now working on a real document".
  */
-const DOCUMENT_SESSION_KEY = "excalidraw-document-session-active";
+export const DOCUMENT_SESSION_KEY = "excalidraw-document-session-active";
 
 type SessionListener = () => void;
 const listeners = new Set<SessionListener>();
@@ -44,12 +44,39 @@ const writeFlag = (
   }
 };
 
+/**
+ * Tauri keeps `sessionStorage` alive across app launches, so a persisted
+ * session flag alone would make every cold start look like a reload of the
+ * previous document. A fresh window navigation is the reliable signal for a
+ * new app process; an in-app reload reports `reload` and should keep working
+ * on the same document.
+ */
+const isFreshTauriNavigation = (): boolean => {
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
+    return false;
+  }
+  try {
+    const entries = window.performance?.getEntriesByType?.("navigation") as
+      | (PerformanceEntry & { type?: string })[]
+      | undefined;
+    return entries?.[0]?.type === "navigate";
+  } catch {
+    return false;
+  }
+};
+
 /** Whether the current tab has explicitly opened/created a document. */
-export const isDocumentSessionActive = (): boolean =>
-  readFlag(
+export const isDocumentSessionActive = (): boolean => {
+  // On a real desktop launch, ignore the flag carried over from the previous
+  // run — cold starts must land on a scratch document.
+  if (isFreshTauriNavigation()) {
+    return false;
+  }
+  return readFlag(
     typeof window === "undefined" ? undefined : window.sessionStorage,
     DOCUMENT_SESSION_KEY,
   );
+};
 
 /** Mark the current document as the one being actively worked on. */
 export const activateDocumentSession = () =>
@@ -68,6 +95,9 @@ export const clearPersistedScene = () => {
     window.localStorage.removeItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS);
     window.localStorage.removeItem(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE);
     window.localStorage.removeItem(AI_CURRENT_PAGE_KEY);
+    // Also drop the session marker: Tauri persists sessionStorage across app
+    // launches, and a later reload must not resurrect the previous document.
+    window.sessionStorage.removeItem(DOCUMENT_SESSION_KEY);
   } catch {
     // ignore storage failures
   }
