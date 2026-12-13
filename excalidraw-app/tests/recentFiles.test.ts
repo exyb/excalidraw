@@ -2,10 +2,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { STORAGE_KEYS } from "../app_constants";
 import {
+  clearCurrentFile,
+  getCurrentFile,
   getRecentFiles,
   isShowFullPathInTitleEnabled,
   MAX_RECENT_FILES,
   recordRecentFile,
+  setCurrentFile,
   setShowFullPathInTitleEnabled,
 } from "../recentFiles";
 
@@ -48,5 +51,39 @@ describe("recentFiles", () => {
     expect(isShowFullPathInTitleEnabled()).toBe(true);
     setShowFullPathInTitleEnabled(false);
     expect(isShowFullPathInTitleEnabled()).toBe(false);
+  });
+
+  it("records the current file whenever a recent file is recorded", () => {
+    recordRecentFile("first", "/tmp/first.excalidraw");
+    expect(getCurrentFile()).toEqual({
+      name: "first",
+      path: "/tmp/first.excalidraw",
+    });
+
+    recordRecentFile("second", "/tmp/second.excalidraw");
+    expect(getCurrentFile()).toEqual({
+      name: "second",
+      path: "/tmp/second.excalidraw",
+    });
+  });
+
+  it("supports explicit current-file set/clear", () => {
+    setCurrentFile("draft", "/tmp/draft.excalidraw");
+    expect(getCurrentFile()).toEqual({
+      name: "draft",
+      path: "/tmp/draft.excalidraw",
+    });
+    clearCurrentFile();
+    expect(getCurrentFile()).toBeNull();
+  });
+
+  it("tolerates corrupt current-file storage", () => {
+    window.localStorage.setItem(STORAGE_KEYS.CURRENT_FILE, "{not json");
+    expect(getCurrentFile()).toBeNull();
+    window.localStorage.setItem(
+      STORAGE_KEYS.CURRENT_FILE,
+      JSON.stringify({ name: "no-path" }),
+    );
+    expect(getCurrentFile()).toBeNull();
   });
 });

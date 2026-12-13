@@ -36,6 +36,21 @@ export const getDesktopPath = (
   handle: FileSystemFileHandle | null | undefined,
 ): string | null => (isDesktopFileHandle(handle) ? handle.desktopPath : null);
 
+/**
+ * Rebuild a desktop handle from a persisted path. Excalidraw does not persist
+ * `AppState.fileHandle`, so on restart we reconstruct it from localStorage to
+ * restore the full-path title and the ability to overwrite the same file.
+ */
+export const createDesktopFileHandle = (
+  name: string,
+  path: string,
+): FileSystemFileHandle =>
+  ({
+    kind: "file",
+    name,
+    desktopPath: path,
+  } as DesktopFileHandle);
+
 export const getTauriInvoke = (): TauriInvoke | null => {
   const internals = (
     globalThis as typeof globalThis & {

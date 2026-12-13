@@ -34,7 +34,10 @@ import {
 import polyfill from "@excalidraw/excalidraw/polyfill";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadFromBlob } from "@excalidraw/excalidraw/data/blob";
-import { getDesktopPath } from "@excalidraw/excalidraw/data/filesystem";
+import {
+  createDesktopFileHandle,
+  getDesktopPath,
+} from "@excalidraw/excalidraw/data/filesystem";
 import { t } from "@excalidraw/excalidraw/i18n";
 
 import {
@@ -84,7 +87,11 @@ import {
   closeCurrentFile,
   isRestoreLastFileEnabled,
 } from "./documentSession";
-import { isShowFullPathInTitleEnabled, recordRecentFile } from "./recentFiles";
+import {
+  getCurrentFile,
+  isShowFullPathInTitleEnabled,
+  recordRecentFile,
+} from "./recentFiles";
 import { openRecentFile } from "./recentFileAction";
 import {
   applyWindowTitle,
@@ -260,6 +267,27 @@ const initializeScene = async (opts: {
     ...restoreAppState(localDataState?.appState, null),
     ...(isScratchDocument ? { name: null, fileHandle: null } : {}),
   };
+
+  // Excalidraw does not persist `AppState.fileHandle` (`browser: false`), so a
+  // restored scene comes back with its name but no path. Rebuild a desktop
+  // handle from the persisted current file so the full-path title and Ctrl+S
+  // overwrite keep working across restarts. Only apply this to a locally
+  // restored scene (not scratch, not external/URL/collab scenes), and only
+  // when the remembered name matches the restored document name.
+  if (
+    !isScratchDocument &&
+    !isExternalScene &&
+    !externalUrlMatch &&
+    restoredAppState.name
+  ) {
+    const currentFile = getCurrentFile();
+    if (currentFile && currentFile.name === restoredAppState.name) {
+      restoredAppState.fileHandle = createDesktopFileHandle(
+        `${currentFile.name}.excalidraw`,
+        currentFile.path,
+      );
+    }
+  }
 
   let scene: Omit<
     RestoredDataState,

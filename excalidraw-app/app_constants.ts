@@ -45,6 +45,7 @@ export const STORAGE_KEYS = {
   RESTORE_LAST_FILE: "excalidraw-restore-last-file",
   SHOW_FULL_PATH_IN_TITLE: "excalidraw-show-full-path-in-title",
   RECENT_FILES: "excalidraw-recent-files",
+  CURRENT_FILE: "excalidraw-current-file",
   VERSION_DATA_STATE: "version-dataState",
   VERSION_FILES: "version-files",
 

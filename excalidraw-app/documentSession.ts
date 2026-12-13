@@ -1,6 +1,7 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { STORAGE_KEYS } from "./app_constants";
+import { clearCurrentFile } from "./recentFiles";
 
 /**
  * Whether the app should restore the last autosaved scene on startup. This is
@@ -38,6 +39,7 @@ export const clearPersistedScene = () => {
   try {
     window.localStorage.removeItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS);
     window.localStorage.removeItem(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE);
+    clearCurrentFile();
   } catch {
     // ignore storage failures
   }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { createDesktopFileHandle } from "@excalidraw/excalidraw/data/filesystem";
+
 import { buildWindowTitle } from "../windowTitle";
 
 const desktopHandle = {
@@ -37,5 +39,15 @@ describe("buildWindowTitle", () => {
     expect(
       buildWindowTitle({ name: "my-drawing", fileHandle: null }, true),
     ).toBe("my-drawing");
+  });
+
+  it("shows the full path from a rebuilt desktop handle (post-restart)", () => {
+    const rebuilt = createDesktopFileHandle(
+      "my-drawing.excalidraw",
+      "/docs/drawings/my-drawing.excalidraw",
+    );
+    expect(
+      buildWindowTitle({ name: "my-drawing", fileHandle: rebuilt }, true),
+    ).toBe("/docs/drawings/my-drawing.excalidraw");
   });
 });
