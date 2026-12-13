@@ -62,6 +62,54 @@ async fn write_desktop_file(path: String, bytes: Vec<u8>) -> Result<(), String> 
         .map_err(|err| err.to_string())
 }
 
+/// A file picked from a native Open dialog. WebKitGTK doesn't implement the
+/// File System Access API, so `File.name` alone is unavailable for local files;
+/// carrying `path` and `bytes` lets the web layer rebuild a File (and a
+/// desktop handle) complete with its full path.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OpenedFile {
+    name: String,
+    path: String,
+    bytes: Vec<u8>,
+}
+
+/// Async for the same reason as `pick_save_file`: the dialog runs on the GTK
+/// main loop.
+#[tauri::command]
+async fn pick_open_file() -> Result<Option<OpenedFile>, String> {
+    let chosen = AsyncFileDialog::new().pick_file().await;
+
+    Ok(match chosen {
+        Some(file) => {
+            let name = file.file_name();
+            let path = file.path().to_string_lossy().into_owned();
+            let bytes = file.read().await;
+            Some(OpenedFile { name, path, bytes })
+        }
+        None => None,
+    })
+}
+
+/// Read a known path (used by the "Recent files" menu) without prompting.
+#[tauri::command]
+async fn read_desktop_file(path: String) -> Result<Vec<u8>, String> {
+    tauri::async_runtime::spawn_blocking(move || fs::read(path))
+        .await
+        .map_err(|err| err.to_string())?
+        .map_err(|err| err.to_string())
+}
+
+/// Update the native window title so it reflects the open document's name
+/// (optionally its full path). The window label defaults to "main".
+#[tauri::command]
+fn set_window_title(app: tauri::AppHandle, title: String) -> Result<(), String> {
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| "main window not found".to_string())?;
+    window.set_title(&title).map_err(|err| err.to_string())
+}
+
 /// Keeps the sidecar handle so the AI server can be stopped when the app exits,
 /// otherwise the orphaned node process keeps holding `AI_PORT` and the next
 /// launch fails to bind it.
@@ -79,7 +127,10 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .invoke_handler(tauri::generate_handler![
             pick_save_file,
-            write_desktop_file
+            pick_open_file,
+            write_desktop_file,
+            read_desktop_file,
+            set_window_title
         ])
         .setup(|app| {
             let handle = app.handle().clone();

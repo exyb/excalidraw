@@ -34,6 +34,7 @@ import {
 import polyfill from "@excalidraw/excalidraw/polyfill";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadFromBlob } from "@excalidraw/excalidraw/data/blob";
+import { getDesktopPath } from "@excalidraw/excalidraw/data/filesystem";
 import { t } from "@excalidraw/excalidraw/i18n";
 
 import {
@@ -83,6 +84,13 @@ import {
   closeCurrentFile,
   isRestoreLastFileEnabled,
 } from "./documentSession";
+import { isShowFullPathInTitleEnabled, recordRecentFile } from "./recentFiles";
+import { openRecentFile } from "./recentFileAction";
+import {
+  applyWindowTitle,
+  buildWindowTitle,
+  syncWindowTitle,
+} from "./windowTitle";
 import {
   Provider,
   useAtom,
@@ -412,6 +420,39 @@ const ExcalidrawWrapper = () => {
       return;
     }
     excalidrawAPI.registerAction(createCloseFileAction(excalidrawAPI));
+  }, [excalidrawAPI]);
+
+  // Keep the native title bar in sync with the open document and remember the
+  // file so it shows up in the "Recent files" menu. Track last-seen values so
+  // we don't spam localStorage/IPC on every canvas change.
+  const lastTitleRef = useRef<string | null>(null);
+  const lastRecentRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!excalidrawAPI) {
+      return;
+    }
+    const sync = (state: AppState) => {
+      // title bar
+      const title = buildWindowTitle(state, isShowFullPathInTitleEnabled());
+      if (title !== lastTitleRef.current) {
+        lastTitleRef.current = title;
+        applyWindowTitle(title);
+      }
+
+      // recent files (only desktop handles carry a path)
+      const path = getDesktopPath(state.fileHandle);
+      if (path && state.name) {
+        const key = `${path}\0${state.name}`;
+        if (key !== lastRecentRef.current) {
+          lastRecentRef.current = key;
+          recordRecentFile(state.name, path);
+        }
+      }
+    };
+
+    // initial sync (onChange may not fire until the first edit)
+    sync(excalidrawAPI.getAppState());
+    return excalidrawAPI.onChange((_elements, state) => sync(state));
   }, [excalidrawAPI]);
 
   // initial state
@@ -1014,6 +1055,22 @@ const ExcalidrawWrapper = () => {
           onCloseFile={() => {
             if (excalidrawAPI) {
               closeCurrentFile(excalidrawAPI);
+            }
+          }}
+          onOpenRecentFile={(path, name) => {
+            if (excalidrawAPI) {
+              void openRecentFile(excalidrawAPI, path, name).then((ok) => {
+                if (!ok) {
+                  excalidrawAPI.setToast({
+                    message: t("alerts.couldNotLoadInvalidFile"),
+                  });
+                }
+              });
+            }
+          }}
+          onShowFullPathChange={() => {
+            if (excalidrawAPI) {
+              syncWindowTitle(excalidrawAPI.getAppState());
             }
           }}
         />

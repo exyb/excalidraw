@@ -43,6 +43,8 @@ export const STORAGE_KEYS = {
   LOCAL_STORAGE_THEME: "excalidraw-theme",
   LOCAL_STORAGE_DEBUG: "excalidraw-debug",
   RESTORE_LAST_FILE: "excalidraw-restore-last-file",
+  SHOW_FULL_PATH_IN_TITLE: "excalidraw-show-full-path-in-title",
+  RECENT_FILES: "excalidraw-recent-files",
   VERSION_DATA_STATE: "version-dataState",
   VERSION_FILES: "version-files",
 
