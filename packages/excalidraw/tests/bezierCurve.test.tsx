@@ -98,6 +98,17 @@ describe("Bezier curve controls for lines", () => {
       expect(after.bezierControls![0]).not.toEqual(controlsBefore[0]);
       expect(after.bezierControls![1]).toEqual(controlsBefore[1]);
       expect(after.points).toEqual(pointsBefore);
+
+      // Pointer-up must clear the drag state so a stray move doesn't keep
+      // dragging the control.
+      expect(
+        h.state.selectedLinearElement?.initialState.bezierControlDrag,
+      ).toBeNull();
+      const settled = after.bezierControls![0];
+      mouse.move(15, 15);
+      expect((h.elements[0] as typeof before).bezierControls![0]).toEqual(
+        settled,
+      );
     },
   );
 });
