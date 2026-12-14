@@ -1,5 +1,6 @@
 import { pointFrom, type LocalPoint } from "@excalidraw/math";
 
+import { restoreElements } from "./data/restore";
 import { API } from "./tests/helpers/api";
 import {
   canvasToMermaid,
@@ -21,9 +22,24 @@ describe("mermaid canvas utilities", () => {
 
   it("marks elements and recovers the original definition", () => {
     const definition = "flowchart TD\nA[Start] --> B[End]";
-    const marked = markElementsAsMermaid([makeRect("a"), makeRect("b")], definition);
+    const marked = markElementsAsMermaid(
+      [makeRect("a"), makeRect("b")],
+      definition,
+    );
     expect(getMermaidDefinition(marked)).toBe(definition);
     expect(canvasToMermaid(marked)).toBe(definition);
+  });
+
+  it("preserves the mermaid marker through restore", () => {
+    const definition = "flowchart TD\nA[Start] --> B[End]";
+    const marked = markElementsAsMermaid(
+      [makeRect("a"), makeRect("b")],
+      definition,
+    );
+
+    const restored = restoreElements(marked, null);
+    expect(getMermaidDefinition(restored)).toBe(definition);
+    expect(isMermaidCanvasConvertible(restored)).toBe(true);
   });
 
   it("reports convertibility based on element count", () => {

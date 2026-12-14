@@ -9200,7 +9200,10 @@ class App extends React.Component<AppProps, AppState> {
           !linearElementEditor.initialState.segmentMidpoint.added
         ) {
           return;
-        } else if (linearElementEditor.initialState.lastClickedPoint > -1) {
+        } else if (
+          linearElementEditor.initialState.lastClickedPoint > -1 ||
+          linearElementEditor.initialState.bezierControlDrag !== null
+        ) {
           const element = LinearElementEditor.getElement(
             linearElementEditor.elementId,
             elementsMap,
@@ -9230,8 +9233,13 @@ class App extends React.Component<AppProps, AppState> {
             this.handleSkipBindMode();
           }
 
-          // Ignore drag requests if the arrow modification already happened
-          if (linearElementEditor.initialState.lastClickedPoint === -1) {
+          // Ignore drag requests if the arrow modification already happened.
+          // Bezier control drags don't track a clicked path point, so they're
+          // allowed through even though lastClickedPoint stays -1.
+          if (
+            linearElementEditor.initialState.lastClickedPoint === -1 &&
+            linearElementEditor.initialState.bezierControlDrag === null
+          ) {
             return;
           }
 
