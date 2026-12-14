@@ -605,7 +605,9 @@ body.excalidraw-cursor-resize * {
 
       .App-toolbar-container {
         width: 100%;
-        grid-auto-columns: minmax(0, 1fr);
+        // toolbar takes the remaining width; the collab laser island (when
+        // present) keeps its intrinsic size instead of stealing half the row
+        grid-template-columns: minmax(0, 1fr) auto;
       }
     }
   }

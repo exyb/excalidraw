@@ -28,6 +28,10 @@
         // spread the tools along the full width of the toolbar
         justify-content: space-around;
         gap: 0.25rem;
+        // on narrow screens all tools won't fit in one row — allow horizontal
+        // scrolling instead of clipping the trailing tools
+        overflow-x: auto;
+        overflow-y: hidden;
       }
     }
 
