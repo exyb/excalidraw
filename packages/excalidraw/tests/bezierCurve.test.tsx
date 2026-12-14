@@ -3,6 +3,7 @@ import { arrayToMap } from "@excalidraw/common";
 import { hasBezierControls, LinearElementEditor } from "@excalidraw/element";
 
 import { actionToggleBezierCurve } from "../actions/actionBezierCurve";
+import { createUndoAction, createRedoAction } from "../actions/actionHistory";
 import { restoreElements } from "../data/restore";
 import { Excalidraw } from "../index";
 
@@ -111,4 +112,38 @@ describe("Bezier curve controls for lines", () => {
       );
     },
   );
+
+  it("captures a control drag in history so it can be undone and redone", () => {
+    addLine("line");
+    API.executeAction(actionToggleBezierCurve);
+    const initial = (h.elements[0] as ReturnType<typeof addLine>)
+      .bezierControls!;
+
+    mouse.clickAt(100, 100);
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      mouse.doubleClickAt(100, 100);
+    });
+
+    const controlGlobal = LinearElementEditor.getBezierControlGlobalCoordinates(
+      h.elements[0] as ReturnType<typeof addLine>,
+      arrayToMap(h.elements),
+    )![0];
+    mouse.downAt(controlGlobal[0], controlGlobal[1]);
+    mouse.move(40, 60);
+    mouse.up();
+
+    const dragged = (h.elements[0] as ReturnType<typeof addLine>)
+      .bezierControls!;
+    expect(dragged[0]).not.toEqual(initial[0]);
+
+    API.executeAction(createUndoAction(h.history));
+    expect(
+      (h.elements[0] as ReturnType<typeof addLine>).bezierControls![0],
+    ).toEqual(initial[0]);
+
+    API.executeAction(createRedoAction(h.history));
+    expect(
+      (h.elements[0] as ReturnType<typeof addLine>).bezierControls![0],
+    ).toEqual(dragged[0]);
+  });
 });
