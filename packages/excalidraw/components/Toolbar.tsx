@@ -365,7 +365,10 @@ export const Toolbar = ({
         app={app}
       />
       {heading}
-      <Stack.Row gap={isCompactStylesPanel ? 0.5 : 1}>
+      <Stack.Row
+        gap={isCompactStylesPanel ? 0.5 : 1}
+        className="App-toolbar__tools"
+      >
         {/* in compact UI the pen mode button is rendered as a separate
             floating button below the compact actions menu */}
         {!isCompactStylesPanel && (

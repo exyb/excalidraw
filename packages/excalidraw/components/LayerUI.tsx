@@ -404,7 +404,12 @@ const LayerUI = ({
           } as React.CSSProperties
         }
       >
-        <div className="exc-region-columns" ref={regionColumnsRef}>
+        <div
+          className={clsx("exc-region-columns", {
+            "show-all-tools": appState.showAllTools,
+          })}
+          ref={regionColumnsRef}
+        >
           <div className="exc-region-column-left">
             <div className="exc-region exc-region-top-left">
               {renderCanvasActions()}

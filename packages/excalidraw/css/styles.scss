@@ -585,6 +585,29 @@ body.excalidraw-cursor-resize * {
     @media (min-width: 1536px) {
       column-gap: 3rem;
     }
+
+    // "show all tools": give the toolbar column the leftover width so the
+    // single tool row can stretch across it instead of being sized to its
+    // content. The side columns still size to their own content.
+    &.show-all-tools {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+
+      // let the toolbar stretch through every content-sized ancestor instead
+      // of stopping at its intrinsic width
+      .exc-region-top-center {
+        place-content: start stretch;
+
+        > .Stack_vertical {
+          width: 100%;
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      .App-toolbar-container {
+        width: 100%;
+        grid-auto-columns: minmax(0, 1fr);
+      }
+    }
   }
 
   .exc-region-column-left,
