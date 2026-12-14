@@ -1474,6 +1474,7 @@ describe("arrows in frames", () => {
 
   beforeEach(async () => {
     await render(<Excalidraw handleKeyboardGlobally={true} />);
+    API.setAppState({ isArrowAutoSnapEnabled: false });
     frameA = API.createElement({ type: "frame", width: 300, height: 300 });
     frameB = API.createElement({
       type: "frame",

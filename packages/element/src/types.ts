@@ -722,6 +722,11 @@ export interface ElementsState {
   bindMode: BindMode;
   /** user preference whether arrow snap to midpoints while binding */
   isMidpointSnappingEnabled: boolean;
+  /**
+   * user preference whether arrow endpoints snap to a bindable element's
+   * outline instead of being placed inside it when dropped over its interior
+   */
+  isArrowAutoSnapEnabled: boolean;
   hoveredElementIds: Readonly<{ [id: string]: true }>;
   /** grid cell px size */
   gridSize: number;

@@ -170,6 +170,7 @@ export const bindOrUnbindBindingElement = (
     | "gridSize"
     | "isBindingEnabled"
     | "isMidpointSnappingEnabled"
+    | "isArrowAutoSnapEnabled"
     | "selectedLinearElement"
     | "zoom"
   >,
@@ -396,7 +397,10 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
   endDragged: boolean,
   startIdx: number,
   endIdx: number,
-  appState: Pick<ElementsState, "selectedLinearElement" | "zoom">,
+  appState: Pick<
+    ElementsState,
+    "isArrowAutoSnapEnabled" | "selectedLinearElement" | "zoom"
+  >,
   globalBindMode?: ElementsState["bindMode"],
   shiftKey?: boolean,
 ): {
@@ -405,6 +409,7 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
 } => {
   let start: BindingStrategy = { mode: undefined };
   let end: BindingStrategy = { mode: undefined };
+  const autoSnapEnabled = appState.isArrowAutoSnapEnabled;
 
   const isMultiPoint = arrow.points.length > 2;
   const point = LinearElementEditor.getPointGlobalCoordinates(
@@ -424,7 +429,7 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
     if (hit) {
       start = {
         element: hit,
-        mode: "inside",
+        mode: autoSnapEnabled ? "orbit" : "inside",
         focusPoint: point,
       };
     } else {
@@ -449,13 +454,17 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
         start: isMultiPoint
           ? { mode: undefined }
           : {
-              mode: "inside",
+              mode: autoSnapEnabled ? "orbit" : "inside",
               element: hit,
               focusPoint: origin ?? center,
             },
         end: isMultiPoint
           ? { mode: "orbit", element: hit, focusPoint: point }
-          : { mode: "inside", element: hit, focusPoint: point },
+          : {
+              mode: autoSnapEnabled ? "orbit" : "inside",
+              element: hit,
+              focusPoint: point,
+            },
       };
     }
 
@@ -480,7 +489,10 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
           start: isMultiPoint
             ? { mode: undefined }
             : {
-                mode: otherElement.id !== hit.id ? "orbit" : "inside",
+                mode:
+                  otherElement.id !== hit.id || autoSnapEnabled
+                    ? "orbit"
+                    : "inside",
                 element: otherElement,
                 focusPoint: origin ?? pointFrom<GlobalPoint>(arrow.x, arrow.y),
               },
@@ -503,7 +515,7 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
       const otherIsInsideBinding =
         !!appState.selectedLinearElement?.initialState.arrowStartIsInside;
       const other: BindingStrategy = {
-        mode: otherIsInsideBinding ? "inside" : "orbit",
+        mode: otherIsInsideBinding && !autoSnapEnabled ? "inside" : "orbit",
         element: otherElement,
         focusPoint: shiftKey
           ? elementCenterPoint(otherElement, elementsMap)
@@ -519,7 +531,10 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
         const isInsideBinding =
           globalBindMode === "inside" || globalBindMode === "skip";
         current = {
-          mode: isInsideBinding && !isNested ? "inside" : "orbit",
+          mode:
+            isInsideBinding && !isNested && !autoSnapEnabled
+              ? "inside"
+              : "orbit",
           element: hit,
           focusPoint: isInsideBinding || isNested ? point : point,
         };
@@ -540,7 +555,7 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
           globalBindMode === "inside" || globalBindMode === "skip";
 
         end = {
-          mode: isInsideBinding ? "inside" : "orbit",
+          mode: isInsideBinding && !autoSnapEnabled ? "inside" : "orbit",
           element: hit,
           focusPoint: point,
         };
@@ -565,6 +580,7 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
   arrow: NonDeleted<ExcalidrawArrowElement>,
   zoom: ElementsState["zoom"],
   finalize?: boolean,
+  autoSnapEnabled?: boolean,
 ): { current: BindingStrategy; other: BindingStrategy } => {
   let current: BindingStrategy = { mode: undefined };
   let other: BindingStrategy = { mode: undefined };
@@ -623,7 +639,11 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
     currentBinding.mode === "inside"
   ) {
     return {
-      current: { mode: "inside", focusPoint: point, element: hit },
+      current: {
+        mode: autoSnapEnabled ? "orbit" : "inside",
+        focusPoint: point,
+        element: hit,
+      },
       other,
     };
   }
@@ -642,7 +662,11 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
       // The opposite binding is inside the same element
       // eslint-disable-next-line no-else-return
       else {
-        current = { element: hit, mode: "inside", focusPoint: point };
+        current = {
+          element: hit,
+          mode: autoSnapEnabled ? "orbit" : "inside",
+          focusPoint: point,
+        };
 
         return { current, other: isMultiPoint ? { mode: undefined } : other };
       }
@@ -654,7 +678,7 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
       if (isOverlapping && oppositeElement && !otherIsTransparent) {
         current = {
           element: oppositeElement,
-          mode: "inside",
+          mode: autoSnapEnabled ? "orbit" : "inside",
           focusPoint: point,
         };
       } else {
@@ -696,6 +720,7 @@ export const getBindingStrategyForDraggingBindingElementEndpoints = (
     | "gridSize"
     | "isBindingEnabled"
     | "isMidpointSnappingEnabled"
+    | "isArrowAutoSnapEnabled"
     | "selectedLinearElement"
     | "zoom"
   >,
@@ -744,6 +769,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
     | "gridSize"
     | "isBindingEnabled"
     | "isMidpointSnappingEnabled"
+    | "isArrowAutoSnapEnabled"
     | "selectedLinearElement"
     | "zoom"
   >,
@@ -760,6 +786,9 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
   const endIdx = arrow.points.length - 1;
   const startDragged = draggingPoints.has(startIdx);
   const endDragged = draggingPoints.has(endIdx);
+  // Alt is an explicit request to anchor the endpoint inside the shape,
+  // so it opts out of the auto-snap-to-outline preference.
+  const autoSnapEnabled = appState.isArrowAutoSnapEnabled && !opts?.altKey;
 
   let start: BindingStrategy = { mode: undefined };
   let end: BindingStrategy = { mode: undefined };
@@ -873,7 +902,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
   ) {
     return {
       start: {
-        mode: "inside",
+        mode: autoSnapEnabled ? "orbit" : "inside",
         element: hit,
         focusPoint: startDragged
           ? globalPoint
@@ -899,7 +928,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
             ), // startFixedPoint,
       },
       end: {
-        mode: "inside",
+        mode: autoSnapEnabled ? "orbit" : "inside",
         element: hit,
         focusPoint: endDragged
           ? globalPoint
@@ -942,9 +971,12 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
     };
   }
 
-  // Handle normal cases
+  // Handle normal cases. With auto-snap on, a pointer dropped anywhere over
+  // a shape (including its interior) is bound in orbit mode so the endpoint
+  // sits on the outline. `hit` already resolves to the innermost overlapping
+  // shape, so nested elements keep their own binding target.
   const current: BindingStrategy = hit
-    ? pointInElement
+    ? pointInElement && !autoSnapEnabled
       ? {
           mode: "inside",
           element: hit,
@@ -1059,7 +1091,11 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   appState: Pick<
     ElementsState,
-    "bindMode" | "isBindingEnabled" | "selectedLinearElement" | "zoom"
+    | "bindMode"
+    | "isBindingEnabled"
+    | "isArrowAutoSnapEnabled"
+    | "selectedLinearElement"
+    | "zoom"
   >,
   opts?: {
     newArrow?: boolean;
@@ -1069,7 +1105,11 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
     initialBinding?: boolean;
   },
 ): { start: BindingStrategy; end: BindingStrategy } => {
-  const globalBindMode = appState.bindMode || "orbit";
+  // Auto-snap keeps endpoints on the outline regardless of the transient
+  // inside/skip bind mode set while hovering over a shape.
+  const globalBindMode = appState.isArrowAutoSnapEnabled
+    ? "orbit"
+    : appState.bindMode || "orbit";
   const startIdx = 0;
   const endIdx = arrow.points.length - 1;
   const startDragged = draggingPoints.has(startIdx);
@@ -1160,6 +1200,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
         arrow,
         appState.zoom,
         opts?.finalize,
+        appState.isArrowAutoSnapEnabled,
       );
 
     return { start: current, end: other };
@@ -1185,6 +1226,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
         arrow,
         appState.zoom,
         opts?.finalize,
+        appState.isArrowAutoSnapEnabled,
       );
 
     return { start: other, end: current };
@@ -1203,6 +1245,7 @@ export const bindOrUnbindBindingElements = (
     | "gridSize"
     | "isBindingEnabled"
     | "isMidpointSnappingEnabled"
+    | "isArrowAutoSnapEnabled"
     | "selectedLinearElement"
     | "zoom"
   >,
@@ -1816,6 +1859,7 @@ const updateArrowBindings = (
     | "gridSize"
     | "isBindingEnabled"
     | "isMidpointSnappingEnabled"
+    | "isArrowAutoSnapEnabled"
     | "selectedLinearElement"
     | "zoom"
   >,
@@ -1887,6 +1931,7 @@ export const updateBindings = (
     | "gridSize"
     | "isBindingEnabled"
     | "isMidpointSnappingEnabled"
+    | "isArrowAutoSnapEnabled"
     | "selectedLinearElement"
     | "zoom"
   >,

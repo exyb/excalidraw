@@ -61,6 +61,7 @@ export type ActionName =
   | "zenMode"
   | "objectsSnapMode"
   | "arrowBinding"
+  | "arrowAutoSnap"
   | "midpointSnapping"
   | "showHints"
   | "stats"

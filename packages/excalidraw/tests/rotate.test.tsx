@@ -5,6 +5,7 @@ import { reseed } from "@excalidraw/common";
 
 import { Excalidraw } from "../index";
 
+import { API } from "./helpers/api";
 import { UI } from "./helpers/ui";
 import { render, unmountComponent } from "./test-utils";
 
@@ -17,6 +18,7 @@ beforeEach(() => {
 
 test("unselected bound arrow updates when rotating its target element", async () => {
   await render(<Excalidraw />);
+  API.setAppState({ isArrowAutoSnapEnabled: false });
   const rectangle = UI.createElement("rectangle", {
     width: 200,
     height: 100,
@@ -41,6 +43,7 @@ test("unselected bound arrow updates when rotating its target element", async ()
 
 test("unselected bound arrows update when rotating their target elements", async () => {
   await render(<Excalidraw />);
+  API.setAppState({ isArrowAutoSnapEnabled: false });
   const ellipse = UI.createElement("ellipse", {
     x: 0,
     y: 80,

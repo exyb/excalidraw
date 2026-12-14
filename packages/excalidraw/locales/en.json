@@ -204,6 +204,7 @@
     "boxSelectionContain": "Wrap",
     "boxSelectionOverlap": "Overlap",
     "arrowBinding": "Arrow binding",
+    "arrowAutoSnap": "Auto-snap arrows to shape edges",
     "midpointSnapping": "Snap to midpoints",
     "showHints": "Toolbar hints",
     "inputDevice": "Input",

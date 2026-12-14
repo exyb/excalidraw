@@ -263,6 +263,7 @@ describe("Crop an image", () => {
   });
 
   it("In the crop editor, double-clicking a handle uncrops its side(s), mirrored with alt", () => {
+    API.setAppState({ isArrowAutoSnapEnabled: false });
     // the middle of an image twice the element's size, at (0, 0)
     const image = API.createElement({
       type: "image",

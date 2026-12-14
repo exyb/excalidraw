@@ -50,6 +50,7 @@ describe("binding for simple arrows", () => {
         return setLanguage(defaultLang);
       });
       await render(<Excalidraw handleKeyboardGlobally={true} />);
+      API.setAppState({ isArrowAutoSnapEnabled: false });
     });
 
     it("should create an `inside` binding", () => {
@@ -198,6 +199,7 @@ describe("binding for simple arrows", () => {
       mouse.reset();
       await act(() => setLanguage(defaultLang));
       await render(<Excalidraw handleKeyboardGlobally={true} />);
+      API.setAppState({ isArrowAutoSnapEnabled: false });
       UI.createElement("rectangle", {
         x: 200,
         y: 200,
@@ -665,6 +667,7 @@ describe("binding for simple arrows", () => {
         return setLanguage(defaultLang);
       });
       await render(<Excalidraw handleKeyboardGlobally={true} />);
+      API.setAppState({ isArrowAutoSnapEnabled: false });
     });
 
     it(

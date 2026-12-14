@@ -149,6 +149,7 @@ export type LinearElementEditorHost = {
     | "gridSize"
     | "isBindingEnabled"
     | "isMidpointSnappingEnabled"
+    | "isArrowAutoSnapEnabled"
     | "newElement"
     | "selectedLinearElement"
     | "suggestedBinding"

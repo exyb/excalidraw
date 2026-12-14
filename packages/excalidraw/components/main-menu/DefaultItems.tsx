@@ -9,6 +9,7 @@ import {
   actionLoadScene,
   actionSaveToActiveFile,
   actionShortcuts,
+  actionToggleArrowAutoSnap,
   actionToggleArrowBinding,
   actionToggleGridMode,
   actionToggleMidpointSnapping,
@@ -565,6 +566,23 @@ const PreferencesToggleMidpointSnappingItem = () => {
   );
 };
 
+const PreferencesToggleArrowAutoSnapItem = () => {
+  const { t } = useI18n();
+  const actionManager = useExcalidrawActionManager();
+  const appState = useUIAppState();
+  return (
+    <DropdownMenuItemCheckbox
+      checked={appState.isArrowAutoSnapEnabled}
+      onSelect={(event) => {
+        actionManager.executeAction(actionToggleArrowAutoSnap);
+        event.preventDefault();
+      }}
+    >
+      {t("labels.arrowAutoSnap")}
+    </DropdownMenuItemCheckbox>
+  );
+};
+
 const PreferencesToggleShowHintsItem = () => {
   const { t } = useI18n();
   const actionManager = useExcalidrawActionManager();
@@ -704,6 +722,7 @@ export const Preferences = ({
             <PreferencesToggleMinimapItem />
             <PreferencesToggleElementPropertiesItem />
             <PreferencesToggleArrowBindingItem />
+            <PreferencesToggleArrowAutoSnapItem />
             <PreferencesToggleMidpointSnappingItem />
             <PreferencesToggleShowHintsItem />
           </>
@@ -719,6 +738,7 @@ Preferences.BoxSelectionMode = PreferencesBoxSelectionModeItem;
 Preferences.InputDevice = PreferencesInputDeviceItem;
 Preferences.ToggleSnapMode = PreferencesToggleSnapModeItem;
 Preferences.ToggleArrowBinding = PreferencesToggleArrowBindingItem;
+Preferences.ToggleArrowAutoSnap = PreferencesToggleArrowAutoSnapItem;
 Preferences.ToggleMidpointSnapping = PreferencesToggleMidpointSnappingItem;
 Preferences.ToggleShowHints = PreferencesToggleShowHintsItem;
 Preferences.ToggleGridMode = PreferencesToggleGridModeItem;
