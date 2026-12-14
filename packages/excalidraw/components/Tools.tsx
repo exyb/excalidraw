@@ -258,7 +258,7 @@ type ToolButtonBehavior = {
  * uniform: track + `setActiveTool` (recording the previous tool for toggle
  * tools), with pen detection on the first pen interaction.
  */
-const createToolButton = (
+export const createToolButton = (
   type: ToolbarToolType,
   behavior?: ToolButtonBehavior,
 ) => {

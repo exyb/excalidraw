@@ -200,6 +200,7 @@ const LayerUI = ({
     editorInterface.formFactor !== "phone" &&
       defaultUIEnabled &&
       !appState.viewModeEnabled &&
+      !appState.showAllTools &&
       appState.openDialog?.name !== "elementLinkSelector",
     stylesPanelMode,
   );

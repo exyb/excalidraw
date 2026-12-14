@@ -82,6 +82,7 @@ import type { ResolvablePromise } from "@excalidraw/common/utils";
 
 import CustomStats from "./CustomStats";
 import { createCloseFileAction } from "./closeFileAction";
+import { confirmMermaidLockOnClose } from "./mermaidCloseCheck";
 import {
   clearPersistedScene,
   closeCurrentFile,
@@ -1081,7 +1082,7 @@ const ExcalidrawWrapper = () => {
           theme={appTheme}
           refresh={() => forceRefresh((prev) => !prev)}
           onCloseFile={() => {
-            if (excalidrawAPI) {
+            if (excalidrawAPI && confirmMermaidLockOnClose(excalidrawAPI)) {
               closeCurrentFile(excalidrawAPI);
             }
           }}

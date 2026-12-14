@@ -164,6 +164,7 @@
       "edit": "Edit line",
       "editArrow": "Edit arrow"
     },
+    "toggleBezierCurve": "Toggle bezier curve",
     "polygon": {
       "breakPolygon": "Break polygon",
       "convertToPolygon": "Convert to polygon"
@@ -205,6 +206,9 @@
     "boxSelectionOverlap": "Overlap",
     "arrowBinding": "Arrow binding",
     "arrowAutoSnap": "Auto-snap arrows to shape edges",
+    "cleanStyle": "Clean (geometric) style",
+    "mermaidLock": "Lock canvas to Mermaid (check on close)",
+    "copyAsMermaid": "Copy as Mermaid",
     "midpointSnapping": "Snap to midpoints",
     "showHints": "Toolbar hints",
     "inputDevice": "Input",
@@ -376,6 +380,13 @@
     "bucketfill": "Bucket fill",
     "hand": "Hand (panning tool)",
     "extraTools": "More tools",
+    "customizeToolbar": "Customize toolbar",
+    "showAllTools": "Show all tools",
+    "visibleTools": "Visible tools",
+    "customTools": "Custom tools",
+    "addCustomTool": "Add custom tool",
+    "customToolAdd": "Add",
+    "customToolDefault": "My tool",
     "mermaidToExcalidraw": "Mermaid to Excalidraw",
     "convertElementType": "Toggle shape type"
   },
@@ -608,6 +619,8 @@
     "copyToClipboard": "Copied to clipboard.",
     "copyToClipboardAsPng": "Copied {{exportSelection}} to clipboard as PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "Copied {{exportSelection}} to clipboard as SVG\n({{exportColorScheme}})",
+    "copyToClipboardAsMermaid": "Copied canvas as Mermaid definition.",
+    "copyAsMermaidFailed": "The canvas could not be converted to Mermaid.",
     "fileSaved": "File saved.",
     "fileSavedToFilename": "Saved to {filename}",
     "canvas": "canvas",

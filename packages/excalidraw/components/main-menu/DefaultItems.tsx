@@ -11,6 +11,7 @@ import {
   actionShortcuts,
   actionToggleArrowAutoSnap,
   actionToggleArrowBinding,
+  actionToggleCleanStyle,
   actionToggleGridMode,
   actionToggleMidpointSnapping,
   actionToggleObjectsSnapMode,
@@ -583,6 +584,23 @@ const PreferencesToggleArrowAutoSnapItem = () => {
   );
 };
 
+const PreferencesToggleCleanStyleItem = () => {
+  const { t } = useI18n();
+  const actionManager = useExcalidrawActionManager();
+  const appState = useUIAppState();
+  return (
+    <DropdownMenuItemCheckbox
+      checked={appState.isCleanStyleEnabled}
+      onSelect={(event) => {
+        actionManager.executeAction(actionToggleCleanStyle);
+        event.preventDefault();
+      }}
+    >
+      {t("labels.cleanStyle")}
+    </DropdownMenuItemCheckbox>
+  );
+};
+
 const PreferencesToggleShowHintsItem = () => {
   const { t } = useI18n();
   const actionManager = useExcalidrawActionManager();
@@ -723,6 +741,7 @@ export const Preferences = ({
             <PreferencesToggleElementPropertiesItem />
             <PreferencesToggleArrowBindingItem />
             <PreferencesToggleArrowAutoSnapItem />
+            <PreferencesToggleCleanStyleItem />
             <PreferencesToggleMidpointSnappingItem />
             <PreferencesToggleShowHintsItem />
           </>
@@ -739,6 +758,7 @@ Preferences.InputDevice = PreferencesInputDeviceItem;
 Preferences.ToggleSnapMode = PreferencesToggleSnapModeItem;
 Preferences.ToggleArrowBinding = PreferencesToggleArrowBindingItem;
 Preferences.ToggleArrowAutoSnap = PreferencesToggleArrowAutoSnapItem;
+Preferences.ToggleCleanStyle = PreferencesToggleCleanStyleItem;
 Preferences.ToggleMidpointSnapping = PreferencesToggleMidpointSnappingItem;
 Preferences.ToggleShowHints = PreferencesToggleShowHintsItem;
 Preferences.ToggleGridMode = PreferencesToggleGridModeItem;

@@ -1079,6 +1079,42 @@ const renderLinearPointHandles = (
   const _isElbowArrow = isElbowArrow(element);
   const _isLineElement = isLineElement(element);
 
+  // Render bezier control handles and their guide lines when the element
+  // carries explicit cubic-bezier controls. Handles use a distinct color.
+  const bezierControls = LinearElementEditor.getBezierControlGlobalCoordinates(
+    element,
+    elementsMap,
+  );
+  if (bezierControls && points.length === 2) {
+    context.save();
+    context.strokeStyle = getThemedColor("#e03131", appState.theme);
+    context.lineWidth = 1 / appState.zoom.value;
+    context.setLineDash([4 / appState.zoom.value, 4 / appState.zoom.value]);
+    context.beginPath();
+    context.moveTo(points[0][0], points[0][1]);
+    context.lineTo(bezierControls[0][0], bezierControls[0][1]);
+    context.moveTo(points[1][0], points[1][1]);
+    context.lineTo(bezierControls[1][0], bezierControls[1][1]);
+    context.stroke();
+    context.setLineDash([]);
+
+    bezierControls.forEach((control) => {
+      context.fillStyle = getThemedColor(
+        "rgba(224, 49, 49, 0.9)",
+        appState.theme,
+      );
+      fillCircle(
+        context,
+        control[0],
+        control[1],
+        radius / appState.zoom.value,
+        true,
+        true,
+      );
+    });
+    context.restore();
+  }
+
   points.forEach((point, idx) => {
     if (_isElbowArrow && idx !== 0 && idx !== points.length - 1) {
       return;

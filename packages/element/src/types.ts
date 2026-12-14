@@ -389,6 +389,12 @@ export type ExcalidrawLinearElement = _ExcalidrawElementBase &
     endBinding: FixedPointBinding | null;
     startArrowhead: Arrowhead | null;
     endArrowhead: Arrowhead | null;
+    /**
+     * Optional cubic-bezier control points, in local coordinates, for a
+     * two-point line/arrow. When set, the segment is drawn as a cubic bezier
+     * from points[0] through these two controls to points[1].
+     */
+    bezierControls?: readonly [LocalPoint, LocalPoint] | null;
   }>;
 
 export type ExcalidrawLineElement = ExcalidrawLinearElement &
@@ -546,6 +552,14 @@ export type BinaryFileData = {
 export type BinaryFileMetadata = Omit<BinaryFileData, "dataURL">;
 
 export type BinaryFiles = Record<ExcalidrawElement["id"], BinaryFileData>;
+
+/** A user-defined toolbar tool: an alias of a built-in tool with a preset. */
+export type CustomTool = {
+  id: string;
+  label: string;
+  baseTool: ToolType;
+  strokeColor?: string;
+};
 
 export type ToolType =
   | "selection"
@@ -727,6 +741,22 @@ export interface ElementsState {
    * outline instead of being placed inside it when dropped over its interior
    */
   isArrowAutoSnapEnabled: boolean;
+  /**
+   * user preference to draw shapes/lines in a clean, geometric (draw.io-like)
+   * style (roughness 0 / sharp edges) instead of the sketchy default
+   */
+  isCleanStyleEnabled: boolean;
+  /**
+   * when enabled, the canvas is checked for Mermaid convertibility before a
+   * file is closed, guarding against edits that break the Mermaid definition
+   */
+  isMermaidLockEnabled: boolean;
+  /** user preference to expand the toolbar and show every tool at once */
+  showAllTools: boolean;
+  /** toolbar tools the user hid (they move into the toolbar settings menu) */
+  hiddenTools: readonly string[];
+  /** user-defined tools (aliases of built-in tools with an optional preset) */
+  customTools: readonly CustomTool[];
   hoveredElementIds: Readonly<{ [id: string]: true }>;
   /** grid cell px size */
   gridSize: number;

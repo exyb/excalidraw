@@ -72,6 +72,7 @@ export { actionFlipHorizontal, actionFlipVertical } from "./actionFlip";
 export {
   actionCopy,
   actionCut,
+  actionCopyAsMermaid,
   actionCopyAsPng,
   actionCopyAsSvg,
   copyText,
@@ -83,6 +84,8 @@ export { actionToggleObjectsSnapMode } from "./actionToggleObjectsSnapMode";
 export { actionToggleArrowBinding } from "./actionToggleArrowBinding";
 export { actionToggleMidpointSnapping } from "./actionToggleMidpointSnapping";
 export { actionToggleArrowAutoSnap } from "./actionToggleArrowAutoSnap";
+export { actionToggleCleanStyle } from "./actionToggleCleanStyle";
+export { actionToggleMermaidLock } from "./actionToggleMermaidLock";
 export { actionToggleShowHints } from "./actionToggleShowHints";
 
 export { actionToggleStats } from "./actionToggleStats";
@@ -92,6 +95,7 @@ export { actionToggleWrap } from "./actionToggleWrap";
 export { actionLink } from "./actionLink";
 export { actionToggleElementLock } from "./actionElementLock";
 export { actionToggleLinearEditor } from "./actionLinearEditor";
+export { actionToggleBezierCurve } from "./actionBezierCurve";
 
 export { actionToggleSearchMenu } from "./actionToggleSearchMenu";
 

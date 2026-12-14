@@ -185,6 +185,27 @@ const restoreLinearElementPoints = (
     : restoredPoints;
 };
 
+const restoreBezierControls = (
+  value: unknown,
+): ExcalidrawLinearElement["bezierControls"] => {
+  if (
+    !Array.isArray(value) ||
+    value.length !== 2 ||
+    !value.every(
+      (p) =>
+        Array.isArray(p) &&
+        p.length === 2 &&
+        p.every((n: unknown) => typeof n === "number" && Number.isFinite(n)),
+    )
+  ) {
+    return null;
+  }
+  return [
+    pointFrom<LocalPoint>(value[0][0], value[0][1]),
+    pointFrom<LocalPoint>(value[1][0], value[1][1]),
+  ];
+};
+
 const restoreFreedrawPoints = (
   points: unknown,
   pressures: unknown,
@@ -691,6 +712,11 @@ export const restoreElement = (
         points,
         x,
         y,
+        // only touch the field when present so normal elements don't gain a
+        // `bezierControls: null` property (would churn snapshots/scenes)
+        ...("bezierControls" in element
+          ? { bezierControls: restoreBezierControls(element.bezierControls) }
+          : {}),
         ...(isLineElement(element)
           ? {
               polygon: isValidPolygon(points)
@@ -743,6 +769,9 @@ export const restoreElement = (
         points,
         x: x ?? 0,
         y: y ?? 0,
+        ...("bezierControls" in element
+          ? { bezierControls: restoreBezierControls(element.bezierControls) }
+          : {}),
         elbowed: (element as ExcalidrawArrowElement).elbowed,
         ...getSizeFromPoints(points),
       };

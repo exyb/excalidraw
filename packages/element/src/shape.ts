@@ -706,6 +706,28 @@ export const generateLinearCollisionShape = (
           generateElbowArrowShape(points, ELBOW_ARROW_CORNER_RADIUS),
           options,
         ).sets[0].ops;
+      } else if (hasBezierControls(element)) {
+        const [start, end] = element.points;
+        const [c1, c2] = element.bezierControls;
+        const toLocal = (p: LocalPoint) => {
+          const rotated = pointRotateRads<GlobalPoint>(
+            pointFrom<GlobalPoint>(element.x + p[0], element.y + p[1]),
+            center,
+            element.angle,
+          );
+          return pointFrom<LocalPoint>(
+            rotated[0] - element.x,
+            rotated[1] - element.y,
+          );
+        };
+        const p0 = toLocal(start);
+        const p1 = toLocal(c1);
+        const p2 = toLocal(c2);
+        const p3 = toLocal(end);
+        return [
+          { op: "move", data: [p0[0], p0[1]] },
+          { op: "bcurveTo", data: [...p1, ...p2, ...p3] },
+        ];
       } else if (!element.roundness) {
         return points.map((point, idx) => {
           const p = pointRotateRads(
@@ -817,6 +839,35 @@ export const generateLinearCollisionShape = (
       });
     }
   }
+};
+
+/**
+ * Returns true when a linear element carries explicit cubic-bezier control
+ * points for its (single) segment. Bezier control points only apply to
+ * two-point, non-elbow line/arrow elements.
+ */
+export const hasBezierControls = (
+  element: ExcalidrawLinearElement,
+): element is ExcalidrawLinearElement & {
+  bezierControls: readonly [LocalPoint, LocalPoint];
+} =>
+  !isElbowArrow(element) &&
+  element.points.length === 2 &&
+  !!element.bezierControls &&
+  element.bezierControls.length === 2;
+
+/**
+ * Builds an SVG path string for an element's cubic bezier segment, using the
+ * element's explicit control points. Coordinates are in element-local space.
+ */
+const getBezierPath = (
+  element: ExcalidrawLinearElement & {
+    bezierControls: readonly [LocalPoint, LocalPoint];
+  },
+): string => {
+  const [start, end] = element.points;
+  const [c1, c2] = element.bezierControls;
+  return `M ${start[0]} ${start[1]} C ${c1[0]} ${c1[1]} ${c2[0]} ${c2[1]} ${end[0]} ${end[1]}`;
 };
 
 /**
@@ -978,6 +1029,8 @@ const _generateElementShape = (
             ),
           ];
         }
+      } else if (hasBezierControls(element)) {
+        shape = [generator.path(getBezierPath(element), options)];
       } else if (!element.roundness) {
         // curve is always the first element
         // this simplifies finding the curve for an element

@@ -45,6 +45,7 @@ import {
   isMaybeMermaidDefinition,
   MERMAID_TO_EXCALIDRAW_CONFIG,
 } from "../mermaid";
+import { markElementsAsMermaid } from "../mermaidCanvas";
 import { withBatchedUpdates } from "../reactUtils";
 import { scrollBoundsIntoView } from "../viewport";
 
@@ -224,10 +225,13 @@ export class AppClipboard {
             MERMAID_TO_EXCALIDRAW_CONFIG,
           );
 
-        const elements = convertToExcalidrawElements(skeletonElements, {
+        const converted = convertToExcalidrawElements(skeletonElements, {
           regenerateIds: true,
           renderEnvironment: this.app.renderEnvironment,
         });
+        // Mark the whole pasted batch so the canvas can later be copied back
+        // to Mermaid and validated for Mermaid compatibility.
+        const elements = markElementsAsMermaid(converted, data.text);
 
         this.app.addElementsFromPasteOrLibrary({
           elements,

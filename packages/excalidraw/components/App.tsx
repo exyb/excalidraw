@@ -256,6 +256,7 @@ import {
   actionBringForward,
   actionBringToFront,
   actionCopy,
+  actionCopyAsMermaid,
   actionCopyAsPng,
   actionCopyAsSvg,
   copyText,
@@ -1174,8 +1175,11 @@ class App extends React.Component<AppProps, AppState> {
 
       if (
         this.lastPointerMoveCoords &&
-        this.state.selectedLinearElement?.selectedPointsIndices &&
-        this.state.selectedLinearElement?.selectedPointsIndices.length
+        this.state.selectedLinearElement &&
+        (this.state.selectedLinearElement.initialState.bezierControlDrag !==
+          null ||
+          (this.state.selectedLinearElement?.selectedPointsIndices &&
+            this.state.selectedLinearElement?.selectedPointsIndices.length))
       ) {
         const { x, y } = this.lastPointerMoveCoords;
         const event =
@@ -11233,7 +11237,7 @@ class App extends React.Component<AppProps, AppState> {
   ): ContextMenuItems => {
     const options: ContextMenuItems = [];
 
-    options.push(actionCopyAsPng, actionCopyAsSvg);
+    options.push(actionCopyAsPng, actionCopyAsSvg, actionCopyAsMermaid);
 
     // canvas contextMenu
     // -------------------------------------------------------------------------
@@ -11255,6 +11259,7 @@ class App extends React.Component<AppProps, AppState> {
         CONTEXT_MENU_SEPARATOR,
         actionCopyAsPng,
         actionCopyAsSvg,
+        actionCopyAsMermaid,
         copyText,
         CONTEXT_MENU_SEPARATOR,
         actionSelectAll,

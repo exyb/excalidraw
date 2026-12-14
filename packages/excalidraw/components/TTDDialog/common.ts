@@ -8,6 +8,7 @@ import type {
   Theme,
 } from "@excalidraw/element/types";
 
+import { markElementsAsMermaid } from "../../mermaidCanvas";
 import { exportScene } from "../../scene/export";
 
 import { EditorLocalStorage } from "../../data/EditorLocalStorage";
@@ -154,10 +155,17 @@ export const insertToEditor = ({
   text?: string;
   shouldSaveMermaidDataToStorage?: boolean;
 }) => {
-  const { elements: newElements, files } = data.current;
+  let { elements: newElements } = data.current;
+  const { files } = data.current;
 
   if (!newElements.length) {
     return;
+  }
+
+  // Mark diagrams inserted from a Mermaid definition so the canvas can be
+  // copied back to Mermaid and checked for compatibility before file close.
+  if (shouldSaveMermaidDataToStorage && text) {
+    newElements = markElementsAsMermaid(newElements, text);
   }
 
   app.addElementsFromPasteOrLibrary({

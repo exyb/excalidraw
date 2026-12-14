@@ -436,6 +436,14 @@ export {
 export { getTextFromElements } from "@excalidraw/element";
 export { isInvisiblySmallElement } from "@excalidraw/element";
 
+export {
+  canvasToMermaid,
+  getMermaidDefinition,
+  isMermaidCanvas,
+  isMermaidCanvasConvertible,
+  markElementsAsMermaid,
+} from "./mermaidCanvas";
+
 export { defaultLang, useI18n, languages } from "./i18n";
 export {
   restoreAppState,

@@ -1,7 +1,9 @@
 import clsx from "clsx";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { KEYS } from "@excalidraw/common";
+
+import type { CustomTool, ToolType } from "@excalidraw/element/types";
 
 import { trackEvent } from "../analytics";
 import { useTunnels } from "../context/tunnels";
@@ -10,6 +12,7 @@ import { t } from "../i18n";
 
 import { useEditorInterface, useStylesPanelMode } from "./App.context";
 import { HintViewer } from "./HintViewer";
+import { IconButton } from "./IconButton";
 import { Island } from "./Island";
 import { LockButton } from "./LockButton";
 import { PenModeButton } from "./PenModeButton";
@@ -25,6 +28,7 @@ import {
   bucketFillIcon,
   MagicIcon,
   mermaidLogoIcon,
+  LockedIcon,
   DotsIcon,
 } from "./icons";
 import {
@@ -34,9 +38,11 @@ import {
   EraserToolButton,
   FreedrawToolPopover,
   FreedrawToolButton,
+  FrameToolButton,
   getToolLetter,
   getToolShortcut,
   HandToolButton,
+  ImageToolButton,
   LassoToolButton,
   LineToolButton,
   RectangleToolButton,
@@ -44,9 +50,11 @@ import {
   SelectionToolPopover,
   StickyNoteToolButton,
   TextToolButton,
+  createToolButton,
   TOOLS,
 } from "./Tools";
 import { isToolButtonDisabled } from "./toolButtons";
+import { ToolbarSettings } from "./ToolbarSettings";
 
 import type { FoldableToolType } from "../hooks/useToolbarFolding";
 
@@ -56,6 +64,45 @@ import type {
   AppState,
   UIAppState,
 } from "../types";
+
+const EmbeddableToolButton = createToolButton("embeddable");
+const AutoshapeToolButton = createToolButton("autoshape");
+const LaserToolButton = createToolButton("laser");
+const BucketFillToolButton = createToolButton("bucketfill");
+
+const CustomToolButton = ({
+  customTool,
+  app,
+  activeTool,
+}: {
+  customTool: CustomTool;
+  app: AppClassProperties;
+  activeTool: UIAppState["activeTool"];
+}) => {
+  const baseTool = customTool.baseTool as keyof typeof TOOLS;
+  const config = TOOLS[baseTool] || TOOLS.rectangle;
+  const isActive = activeTool.type === customTool.baseTool;
+  return (
+    <IconButton
+      className={clsx({ fillable: config.fillable })}
+      type="toggle"
+      icon={config.icon}
+      checked={isActive}
+      title={customTool.label}
+      aria-label={customTool.label}
+      data-testid={`toolbar-custom-${customTool.id}`}
+      onSelect={({ pointerType }) => {
+        if (!app.state.penDetected && pointerType === "pen") {
+          app.togglePenMode(true);
+        }
+        app.setActiveTool({ type: customTool.baseTool });
+        if (customTool.strokeColor) {
+          app.setAppState({ currentItemStrokeColor: customTool.strokeColor });
+        }
+      }}
+    />
+  );
+};
 
 const ExtraToolsDropdown = ({
   app,
@@ -283,14 +330,23 @@ export const Toolbar = ({
   const activeTool = appState.activeTool;
   const toolProps = { app, activeTool };
 
+  const showAllTools = appState.showAllTools;
+  const hiddenTools = useMemo(
+    () => new Set<string>(appState.hiddenTools),
+    [appState.hiddenTools],
+  );
   const folded = new Set<FoldableToolType>(
-    TOOLBAR_FOLD_ORDER.slice(0, foldedCount),
+    showAllTools ? [] : TOOLBAR_FOLD_ORDER.slice(0, foldedCount),
   );
   // in toolbar order
   const foldedTools = [...TOOLBAR_FOLD_ORDER]
     .reverse()
     .filter((type) => folded.has(type));
-  const shows = (type: FoldableToolType) => !folded.has(type);
+  const shows = (type: FoldableToolType) =>
+    !folded.has(type) && !hiddenTools.has(type);
+  const showsExtra = (type: ToolType) =>
+    !hiddenTools.has(type) &&
+    (type !== "image" || UIOptions.tools?.image !== false);
 
   return (
     <Island
@@ -298,6 +354,7 @@ export const Toolbar = ({
       className={clsx("App-toolbar", {
         "zen-mode": appState.zenModeEnabled,
         "App-toolbar--compact": isCompactStylesPanel,
+        "App-toolbar--show-all": showAllTools,
       })}
       data-viewport-ui="top"
     >
@@ -336,7 +393,9 @@ export const Toolbar = ({
           </>
         )}
 
-        <HandToolButton {...toolProps} hideKeyBinding />
+        {!hiddenTools.has("hand") && (
+          <HandToolButton {...toolProps} hideKeyBinding />
+        )}
         {isCompactStylesPanel ? (
           <SelectionToolPopover {...toolProps} setAppState={setAppState} />
         ) : appState.preferredSelectionTool.type === "lasso" ? (
@@ -364,13 +423,54 @@ export const Toolbar = ({
           style={{ marginLeft: "0.25rem" }}
         />
 
-        <ExtraToolsDropdown
-          app={app}
-          activeTool={activeTool}
-          setAppState={setAppState}
-          UIOptions={UIOptions}
-          foldedTools={foldedTools}
+        {showAllTools ? (
+          <>
+            {showsExtra("image") && <ImageToolButton {...toolProps} />}
+            {showsExtra("frame") && <FrameToolButton {...toolProps} />}
+            {showsExtra("embeddable") && (
+              <EmbeddableToolButton {...toolProps} />
+            )}
+            {showsExtra("autoshape") && <AutoshapeToolButton {...toolProps} />}
+            {showsExtra("laser") && <LaserToolButton {...toolProps} />}
+            {showsExtra("bucketfill") && (
+              <BucketFillToolButton {...toolProps} />
+            )}
+            {showsExtra("lasso") && <LassoToolButton {...toolProps} />}
+            {appState.customTools.map((customTool) => (
+              <CustomToolButton
+                key={customTool.id}
+                customTool={customTool}
+                app={app}
+                activeTool={activeTool}
+              />
+            ))}
+          </>
+        ) : (
+          <ExtraToolsDropdown
+            app={app}
+            activeTool={activeTool}
+            setAppState={setAppState}
+            UIOptions={UIOptions}
+            foldedTools={foldedTools}
+          />
+        )}
+
+        <IconButton
+          className="App-toolbar__mermaid-lock"
+          type="toggle"
+          icon={LockedIcon}
+          checked={appState.isMermaidLockEnabled}
+          title={t("labels.mermaidLock")}
+          aria-label={t("labels.mermaidLock")}
+          data-testid="toolbar-mermaid-lock"
+          onSelect={() =>
+            setAppState({
+              isMermaidLockEnabled: !appState.isMermaidLockEnabled,
+            })
+          }
         />
+
+        <ToolbarSettings appState={appState} setAppState={setAppState} />
       </Stack.Row>
     </Island>
   );

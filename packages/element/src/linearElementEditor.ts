@@ -53,6 +53,7 @@ import {
 } from "./binding";
 import { getElbowDragEnclosingIds } from "./collision";
 import {
+  elementCenterPoint,
   getElementAbsoluteCoords,
   getElementPointsCoords,
   getMinMaxXYFromCurvePathOps,
@@ -64,7 +65,7 @@ import { handleBindTextResize } from "./textElement";
 import { getBoundTextElement } from "./boundText";
 import { isArrowElement, isBindingElement, isElbowArrow } from "./typeChecks";
 
-import { ShapeCache, toggleLinePolygonState } from "./shape";
+import { ShapeCache, hasBezierControls, toggleLinePolygonState } from "./shape";
 
 import { getLockedLinearCursorAlignSize } from "./sizeHelpers";
 
@@ -189,6 +190,8 @@ export class LinearElementEditor {
       index: number | null;
       added: boolean;
     };
+    /** index (0 or 1) of the bezier control handle being dragged */
+    bezierControlDrag: 0 | 1 | null;
     arrowStartIsInside: boolean;
     altFocusPoint: Readonly<GlobalPoint> | null;
     arrowOtherEndpointInitialBinding: FixedPointBinding | null;
@@ -249,6 +252,7 @@ export class LinearElementEditor {
         index: null,
         added: false,
       },
+      bezierControlDrag: null,
       arrowStartIsInside: false,
       arrowOtherEndpointInitialBinding: null,
       altFocusPoint: null,
@@ -528,6 +532,32 @@ export class LinearElementEditor {
     const element = LinearElementEditor.getElement(elementId, elementsMap);
 
     invariant(element, "Element being dragged must exist in the scene");
+
+    // Dragging a bezier control handle updates the element's control points
+    // instead of its path points.
+    if (initialState.bezierControlDrag !== null && hasBezierControls(element)) {
+      const index = initialState.bezierControlDrag;
+      const newControl = LinearElementEditor.createPointAt(
+        element,
+        elementsMap,
+        scenePointerX - linearElementEditor.pointerOffset.x,
+        scenePointerY - linearElementEditor.pointerOffset.y,
+        event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+      );
+      const controls = element.bezierControls.slice() as [
+        LocalPoint,
+        LocalPoint,
+      ];
+      controls[index] = newControl;
+      app.scene.mutateElement(element, { bezierControls: controls });
+      return {
+        suggestedBinding: null,
+        selectedLinearElement: {
+          ...linearElementEditor,
+          isDragging: true,
+        },
+      };
+    }
 
     invariant(element.points.length > 1, "Element must have at least 2 points");
 
@@ -853,6 +883,7 @@ export class LinearElementEditor {
       initialState: {
         ...editingLinearElement.initialState,
         origin: null,
+        bezierControlDrag: null,
         arrowStartIsInside: false,
         arrowOtherEndpointInitialBinding: null,
         elbowDragEnclosingIds: null,
@@ -1176,6 +1207,7 @@ export class LinearElementEditor {
             index: segmentMidpointIndex,
             added: false,
           },
+          bezierControlDrag: null,
           arrowStartIsInside:
             !!app.state.newElement &&
             (app.state.bindMode === "inside" || app.state.bindMode === "skip"),
@@ -1203,6 +1235,39 @@ export class LinearElementEditor {
       element,
       pointIndexUnderCursor,
     );
+
+    // Bezier control handles take precedence over endpoints while editing.
+    if (appState.selectedLinearElement?.isEditing) {
+      const bezierControlIndex =
+        LinearElementEditor.getBezierControlIndexUnderCursor(
+          element,
+          elementsMap,
+          appState.zoom,
+          scenePointer.x,
+          scenePointer.y,
+        );
+      if (bezierControlIndex !== null) {
+        const controlGlobal =
+          LinearElementEditor.getBezierControlGlobalCoordinates(
+            element,
+            elementsMap,
+          )![bezierControlIndex];
+        ret.linearElementEditor = {
+          ...linearElementEditor,
+          initialState: {
+            ...linearElementEditor.initialState,
+            bezierControlDrag: bezierControlIndex,
+            origin: point,
+          },
+          selectedPointsIndices: null,
+          pointerOffset: {
+            x: scenePointer.x - controlGlobal[0],
+            y: scenePointer.y - controlGlobal[1],
+          },
+        };
+        return ret;
+      }
+    }
 
     const boundTextElement = getBoundTextElement(element, elementsMap);
     let boundTextGrabOffset: { x: number; y: number } | null = null;
@@ -1293,6 +1358,7 @@ export class LinearElementEditor {
           index: segmentMidpointIndex,
           added: false,
         },
+        bezierControlDrag: null,
         arrowStartIsInside:
           !!app.state.newElement &&
           (app.state.bindMode === "inside" || app.state.bindMode === "skip"),
@@ -1528,6 +1594,57 @@ export class LinearElementEditor {
       }
     }
     return -1;
+  }
+
+  /**
+   * Returns the global-scene coordinates of an element's bezier control
+   * points, or null when the element doesn't have bezier controls.
+   */
+  static getBezierControlGlobalCoordinates(
+    element: ExcalidrawLinearElement,
+    elementsMap: ElementsMap,
+  ): readonly [GlobalPoint, GlobalPoint] | null {
+    if (!hasBezierControls(element)) {
+      return null;
+    }
+    const center = elementCenterPoint(element, elementsMap);
+    return element.bezierControls.map((control) => {
+      const rotated = pointRotateRads<GlobalPoint>(
+        pointFrom<GlobalPoint>(element.x + control[0], element.y + control[1]),
+        center,
+        element.angle,
+      );
+      return rotated;
+    }) as unknown as readonly [GlobalPoint, GlobalPoint];
+  }
+
+  /**
+   * Returns the index (0 or 1) of the bezier control handle under the cursor.
+   */
+  static getBezierControlIndexUnderCursor(
+    element: ExcalidrawLinearElement,
+    elementsMap: ElementsMap,
+    zoom: ElementsState["zoom"],
+    x: number,
+    y: number,
+  ): 0 | 1 | null {
+    const controls = LinearElementEditor.getBezierControlGlobalCoordinates(
+      element,
+      elementsMap,
+    );
+    if (!controls) {
+      return null;
+    }
+    for (let idx = controls.length - 1; idx >= 0; idx--) {
+      const p = controls[idx];
+      if (
+        pointDistance(pointFrom(x, y), pointFrom(p[0], p[1])) * zoom.value <
+        LinearElementEditor.POINT_HANDLE_SIZE + 1
+      ) {
+        return idx as 0 | 1;
+      }
+    }
+    return null;
   }
 
   static createPointAt(

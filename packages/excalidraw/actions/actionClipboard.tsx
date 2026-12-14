@@ -17,6 +17,8 @@ import { DuplicateIcon, cutIcon, pngIcon, svgIcon } from "../components/icons";
 import { exportCanvas, prepareElementsForExport } from "../data/index";
 import { t } from "../i18n";
 
+import { canvasToMermaid, isMermaidCanvas } from "../mermaidCanvas";
+
 import { actionDeleteSelected } from "./actionDeleteSelected";
 import { register } from "./register";
 
@@ -290,4 +292,39 @@ export const copyText = register({
     );
   },
   keywords: ["text", "clipboard", "copy"],
+});
+
+export const actionCopyAsMermaid = register({
+  name: "copyAsMermaid",
+  label: "labels.copyAsMermaid",
+  trackEvent: { category: "element" },
+  perform: async (elements, appState, _data, app) => {
+    const definition = canvasToMermaid(elements);
+    if (!definition) {
+      return {
+        appState: { toast: { message: t("toast.copyAsMermaidFailed") } },
+        captureUpdate: CaptureUpdateAction.EVENTUALLY,
+      };
+    }
+    try {
+      await copyTextToSystemClipboard(definition);
+    } catch (error: any) {
+      return {
+        appState: {
+          errorMessage: error.message,
+        },
+        captureUpdate: CaptureUpdateAction.EVENTUALLY,
+      };
+    }
+    return {
+      appState: {
+        toast: { message: t("toast.copyToClipboardAsMermaid") },
+      },
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    };
+  },
+  predicate: (elements) =>
+    probablySupportsClipboardWriteText &&
+    (isMermaidCanvas(elements) || elements.length > 0),
+  keywords: ["mermaid", "clipboard", "copy"],
 });

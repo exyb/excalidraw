@@ -15,6 +15,16 @@
       }
     }
 
+    // "show all tools" mode: let the tool row wrap onto multiple lines
+    // instead of folding tools into the extra-tools dropdown.
+    &--show-all {
+      .Stack_horizontal {
+        display: flex;
+        flex-wrap: wrap;
+        max-width: min(90vw, 64rem);
+      }
+    }
+
     &__divider {
       width: 1px;
       height: 1.5rem;
@@ -53,5 +63,57 @@
     // above the region panels it can drop over (stats, styles panel) — the
     // popper wrapper copies this z-index
     z-index: var(--zIndex-ui-top);
+  }
+
+  .App-toolbar__settings-trigger {
+    box-shadow: none;
+    border: 0;
+    background-color: transparent;
+
+    &:active {
+      background-color: var(--button-hover-bg);
+    }
+    &:hover {
+      background-color: transparent;
+    }
+  }
+
+  .App-toolbar__settings-dropdown {
+    margin-top: 0.375rem;
+    right: 0;
+    min-width: 14rem;
+    max-height: 70vh;
+    overflow-y: auto;
+    z-index: var(--zIndex-ui-top);
+
+    .App-toolbar__settings-heading {
+      padding: 0.5rem 0.75rem 0.25rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--color-text-secondary);
+    }
+
+    .App-toolbar__settings-add {
+      display: flex;
+      gap: 0.25rem;
+      align-items: center;
+      padding: 0.25rem 0.5rem;
+
+      input,
+      select {
+        min-width: 0;
+        flex: 1;
+        font: inherit;
+        color: var(--color-primary);
+        background-color: var(--input-bgColor);
+        border: 1px solid var(--default-border-color);
+        border-radius: 0.25rem;
+        padding: 0.25rem;
+      }
+
+      button {
+        flex: 0 0 auto;
+      }
+    }
   }
 }

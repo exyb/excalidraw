@@ -5,6 +5,7 @@ import type { Action, ActionName } from "@excalidraw/excalidraw/actions/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { closeCurrentFile } from "./documentSession";
+import { confirmMermaidLockOnClose } from "./mermaidCloseCheck";
 
 /**
  * Ctrl/Cmd+W closes the current file and drops back onto a scratch document,
@@ -24,6 +25,9 @@ export const createCloseFileAction = (
   label: "Close file",
   trackEvent: false,
   perform: () => {
+    if (!confirmMermaidLockOnClose(excalidrawAPI)) {
+      return { captureUpdate: CaptureUpdateAction.NEVER };
+    }
     closeCurrentFile(excalidrawAPI);
     // resetScene() already clears elements, state and history, so don't record
     // another undo step for the close itself.

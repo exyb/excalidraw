@@ -222,6 +222,7 @@ export const SelectedShapeActions = ({
             {predicates.link && renderAction("hyperlink")}
             {predicates.cropEditor && renderAction("cropEditor")}
             {predicates.lineEditor && renderAction("toggleLinearEditor")}
+            {renderAction("toggleBezierCurve")}
           </div>
         </fieldset>
       )}
