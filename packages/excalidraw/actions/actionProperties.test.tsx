@@ -1,5 +1,7 @@
 import { fireEvent, queryByTestId } from "@testing-library/react";
 
+import { isTextElement } from "@excalidraw/element";
+
 import {
   COLOR_PALETTE,
   DEFAULT_ELEMENT_BACKGROUND_PICKS,
@@ -249,6 +251,43 @@ describe("element locking", () => {
       expect(queryByTestId(document.body, `strokeWidth-medium`)).toBeChecked();
       expect(queryByTestId(document.body, `font-family-code`)).toHaveClass(
         "active",
+      );
+    });
+
+    it("should show horizontal text align for a selected arrow label", () => {
+      const [arrow, label] = API.createLabeledArrow();
+      API.setElements([arrow, label]);
+      API.setSelectedElements([arrow]);
+
+      // arrow labels used to be excluded from the horizontal align control
+      expect(queryByTestId(document.body, "align-left")).not.toBe(null);
+      expect(queryByTestId(document.body, "align-horizontal-center")).not.toBe(
+        null,
+      );
+      expect(queryByTestId(document.body, "align-right")).not.toBe(null);
+      expect(queryByTestId(document.body, "align-left")).toBeChecked();
+    });
+
+    it("should change an arrow label's text alignment without shifting it off the arrow", () => {
+      const [arrow, label] = API.createLabeledArrow();
+      API.setElements([arrow, label]);
+      API.setSelectedElements([arrow]);
+
+      fireEvent.click(queryByTestId(document.body, "align-right")!);
+
+      const updatedLabel = API.getElement(label);
+      if (!isTextElement(updatedLabel)) {
+        throw new Error("expected the arrow label to be a text element");
+      }
+      expect(updatedLabel.textAlign).toBe("right");
+      // the label stays centered on the arrow path regardless of alignment
+      expect(updatedLabel.x + updatedLabel.width / 2).toBeCloseTo(
+        arrow.x + arrow.width / 2,
+        5,
+      );
+      expect(updatedLabel.y + updatedLabel.height / 2).toBeCloseTo(
+        arrow.y + arrow.height / 2,
+        5,
       );
     });
   });

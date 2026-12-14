@@ -1603,16 +1603,19 @@ describe("Test Linear Elements", () => {
       ).toMatchSnapshot();
     });
 
-    it("should not render horizontal align tool when element selected", () => {
+    it("should render horizontal align tool when an arrow with a label is selected", () => {
       createTwoPointerLinearElement("arrow");
       const arrow = h.elements[0] as ExcalidrawLinearElement;
 
       createBoundTextElement(DEFAULT_TEXT, arrow);
       API.setSelectedElements([arrow] as NonDeletedExcalidrawElement[]);
 
-      expect(queryByTestId(container, "align-left")).toBeNull();
-      expect(queryByTestId(container, "align-horizontal-center")).toBeNull();
-      expect(queryByTestId(container, "align-right")).toBeNull();
+      // arrow labels support left/center/right alignment like other text
+      expect(queryByTestId(container, "align-left")).not.toBeNull();
+      expect(
+        queryByTestId(container, "align-horizontal-center"),
+      ).not.toBeNull();
+      expect(queryByTestId(container, "align-right")).not.toBeNull();
     });
 
     it("should update label coords when a label binded via context menu is unbinded", async () => {

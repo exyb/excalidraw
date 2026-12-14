@@ -150,8 +150,7 @@ export const getShapeActionPredicates = (
     // text
     text: activeToolType === "text" || targetElements.some(isTextElement),
     textAlign:
-      activeToolType === "text" ||
-      suppportsHorizontalAlign(targetElements, elementsMap),
+      activeToolType === "text" || suppportsHorizontalAlign(targetElements),
     verticalAlign: shouldAllowVerticalAlign(targetElements, elementsMap),
 
     opacity: activeToolType !== "autoshape" || hasSelection,

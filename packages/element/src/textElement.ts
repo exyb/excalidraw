@@ -461,19 +461,12 @@ export const shouldAllowVerticalAlign = (
 
 export const suppportsHorizontalAlign = (
   selectedElements: readonly ExcalidrawElement[],
-  elementsMap: ElementsMap,
 ) => {
-  return selectedElements.some((element) => {
-    if (isBoundToContainer(element)) {
-      const container = getContainerElement(element, elementsMap);
-      if (isArrowElement(container)) {
-        return false;
-      }
-      return true;
-    }
-
-    return isTextElement(element);
-  });
+  // Every text element can be left/center/right aligned, including labels
+  // bound to an arrow. Arrow labels used to be excluded here, which hid the
+  // alignment control in the properties panel; their label position on the
+  // path is independent of `textAlign`, so exposing it is safe.
+  return selectedElements.some((element) => isTextElement(element));
 };
 
 const VALID_CONTAINER_TYPES = new Set([
