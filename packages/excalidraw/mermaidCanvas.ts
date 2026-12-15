@@ -23,6 +23,14 @@ export type MermaidCanvasData = {
   definition: string;
   /** original number of elements, used as a lightweight integrity signal */
   elementCount: number;
+  /**
+   * Signature of the Mermaid-relevant content captured at import time. Used
+   * to tell an untouched canvas (keep the faithful original definition) from
+   * an edited one (regenerate from current elements so edits are reflected).
+   * Optional for backwards compatibility with canvases marked before this
+   * field existed.
+   */
+  signature?: string;
 };
 
 const MERMAID_CUSTOM_DATA_KEY = "mermaid";
@@ -38,6 +46,38 @@ const getMermaidData = (
     : null;
 };
 
+/**
+ * Builds a stable signature of the Mermaid-relevant content of a canvas:
+ * shape type + bound label for nodes, and endpoint bindings for arrows.
+ * Text edits and shape changes alter it; unrelated changes (position, color,
+ * selection, etc.) do not.
+ */
+const computeMermaidSignature = (
+  elements: readonly ExcalidrawElement[],
+): string => {
+  const target = getNonDeletedElements(elements);
+  const elementsMap = arrayToMap(target);
+  const nodes: string[] = [];
+  const edges: string[] = [];
+  for (const element of target) {
+    if (
+      element.type === "rectangle" ||
+      element.type === "diamond" ||
+      element.type === "ellipse"
+    ) {
+      const label = getBoundTextElement(element, elementsMap)?.text ?? "";
+      nodes.push(`${element.type}:${label}`);
+    } else if (isArrowElement(element)) {
+      edges.push(
+        `${element.startBinding?.elementId ?? ""}->${
+          element.endBinding?.elementId ?? ""
+        }`,
+      );
+    }
+  }
+  return JSON.stringify([nodes.sort(), edges.sort()]);
+};
+
 /** Marks a batch of elements as originating from a Mermaid definition. */
 export const markElementsAsMermaid = <T extends ExcalidrawElement>(
   elements: readonly T[],
@@ -47,6 +87,7 @@ export const markElementsAsMermaid = <T extends ExcalidrawElement>(
     isMermaid: true,
     definition,
     elementCount: elements.length,
+    signature: computeMermaidSignature(elements),
   };
   return elements.map((element) =>
     newElementWith(element, {
@@ -151,6 +192,19 @@ export const canvasToMermaid = (
 ): string | null => {
   const original = getMermaidDefinition(elements);
   if (original) {
+    // If the Mermaid-relevant content is still identical to what was imported,
+    // keep the faithful original definition (it may carry syntax the
+    // serializer can't reproduce). If any shape/label/connection changed,
+    // regenerate from the current elements so edits are reflected.
+    const stored = getNonDeletedElements(elements)
+      .map(getMermaidData)
+      .find((data): data is MermaidCanvasData => data !== null);
+    if (
+      stored?.signature &&
+      stored.signature !== computeMermaidSignature(elements)
+    ) {
+      return serializeElementsToMermaid(elements) ?? original;
+    }
     return original;
   }
   return serializeElementsToMermaid(elements);
