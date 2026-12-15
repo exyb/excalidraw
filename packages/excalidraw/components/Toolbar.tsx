@@ -28,6 +28,7 @@ import {
   bucketFillIcon,
   MagicIcon,
   mermaidLogoIcon,
+  brainIcon,
   LockedIcon,
   DotsIcon,
 } from "./icons";
@@ -101,6 +102,61 @@ const CustomToolButton = ({
         }
       }}
     />
+  );
+};
+
+/**
+ * Generate actions pinned directly on the desktop toolbar so they don't have
+ * to be dug out of the extra-tools dropdown. Mirrors the "Generate" group in
+ * the dropdown / mobile toolbar.
+ */
+const GenerateToolButtons = ({
+  app,
+  setAppState,
+}: {
+  app: AppClassProperties;
+  setAppState: React.Component<any, AppState>["setState"];
+}) => {
+  const aiEnabled = app.props.aiEnabled !== false;
+  return (
+    <>
+      {aiEnabled && (
+        <IconButton
+          type="button"
+          icon={brainIcon}
+          title={t("labels.textToDiagram")}
+          aria-label={t("labels.textToDiagram")}
+          data-testid="toolbar-text-to-diagram"
+          className="App-toolbar__generate"
+          onClick={() => {
+            trackEvent("ai", "dialog open", "ttd");
+            setAppState({
+              openDialog: { name: "ttd", tab: "text-to-diagram" },
+            });
+          }}
+        />
+      )}
+      <IconButton
+        type="button"
+        icon={mermaidLogoIcon}
+        title={t("toolBar.mermaidToExcalidraw")}
+        aria-label={t("toolBar.mermaidToExcalidraw")}
+        data-testid="toolbar-mermaid-to-excalidraw"
+        className="App-toolbar__generate"
+        onClick={() => app.setOpenDialog({ name: "ttd", tab: "mermaid" })}
+      />
+      {aiEnabled && app.plugins.diagramToCode && (
+        <IconButton
+          type="button"
+          icon={MagicIcon}
+          title={t("toolBar.magicframe")}
+          aria-label={t("toolBar.magicframe")}
+          data-testid="toolbar-wireframe-to-code"
+          className="App-toolbar__generate"
+          onClick={() => app.onMagicframeToolSelect()}
+        />
+      )}
+    </>
   );
 };
 
@@ -457,6 +513,13 @@ export const Toolbar = ({
             foldedTools={foldedTools}
           />
         )}
+
+        <div
+          className="App-toolbar__divider"
+          style={{ marginLeft: "0.25rem" }}
+        />
+
+        <GenerateToolButtons app={app} setAppState={setAppState} />
 
         <IconButton
           className="App-toolbar__mermaid-lock"

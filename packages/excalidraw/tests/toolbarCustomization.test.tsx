@@ -1,7 +1,7 @@
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
-import { render, unmountComponent } from "./test-utils";
+import { fireEvent, render, unmountComponent, waitFor } from "./test-utils";
 
 unmountComponent();
 
@@ -23,6 +23,33 @@ describe("Toolbar customization", () => {
     expect(
       document.querySelector('[data-testid="toolbar-settings"]'),
     ).not.toBeNull();
+  });
+
+  it("pins the Generate actions on the toolbar with icons and tooltips", () => {
+    const textToDiagram = document.querySelector<HTMLElement>(
+      '[data-testid="toolbar-text-to-diagram"]',
+    );
+    const mermaid = document.querySelector<HTMLElement>(
+      '[data-testid="toolbar-mermaid-to-excalidraw"]',
+    );
+    // text-to-diagram and mermaid are shown by default (aiEnabled !== false)
+    expect(textToDiagram).not.toBeNull();
+    expect(mermaid).not.toBeNull();
+    for (const button of [textToDiagram!, mermaid!]) {
+      expect(button.querySelector("svg")).not.toBeNull();
+      expect(button.getAttribute("title")).toBeTruthy();
+      expect(button.getAttribute("aria-label")).toBeTruthy();
+    }
+  });
+
+  it("opens the mermaid dialog from the pinned toolbar button", async () => {
+    const mermaid = document.querySelector<HTMLElement>(
+      '[data-testid="toolbar-mermaid-to-excalidraw"]',
+    )!;
+    fireEvent.click(mermaid);
+    await waitFor(() => {
+      expect(h.state.openDialog).toEqual({ name: "ttd", tab: "mermaid" });
+    });
   });
 
   it("persists hidden and custom tools through app state", () => {
