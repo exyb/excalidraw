@@ -5,10 +5,13 @@ $wide-viewport-width: 1000px;
 
 .excalidraw {
   .HintViewer {
+    // The contextual hint is now shown on demand via the "?" button in the
+    // bottom-right corner. Keep the element in the DOM (tests rely on its
+    // text content) but stop it from occupying space in the toolbar.
+    display: none;
     pointer-events: none;
     box-sizing: border-box;
     position: absolute;
-    display: flex;
     flex-direction: column;
     justify-content: center;
     left: 0;

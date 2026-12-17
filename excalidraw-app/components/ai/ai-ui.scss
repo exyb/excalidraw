@@ -1,7 +1,8 @@
 .ai-dock {
   position: absolute;
   right: 16px;
-  bottom: 16px;
+  // leave room for the "?" help button in the bottom-right corner
+  bottom: 64px;
   z-index: 8;
   display: flex;
   flex-direction: column;

@@ -33,12 +33,12 @@ interface HintViewerProps {
   app: AppClassProperties;
 }
 
-const getTaggedShortcutKey = (key: string | string[]) =>
+export const getTaggedShortcutKey = (key: string | string[]) =>
   Array.isArray(key)
     ? `<kbd>${key.map(getShortcutKey).join(" + ")}</kbd>`
     : `<kbd>${getShortcutKey(key)}</kbd>`;
 
-const getHints = ({
+export const getHints = ({
   appState,
   isMobile,
   editorInterface,
@@ -300,6 +300,28 @@ const getHints = ({
   return null;
 };
 
+/**
+ * Renders a hint string (or list of hints), turning any `<kbd>…</kbd>`
+ * placeholders into real <kbd> elements. Shared by the toolbar hint viewer
+ * and the on-demand hint popover in the bottom-right corner.
+ */
+export const HintContent = ({ hints }: { hints: string | string[] }) => {
+  const hint = Array.isArray(hints)
+    ? hints.map((hint) => hint.replace(/\. ?$/, "")).join(", ")
+    : hints;
+
+  const hintJSX = hint.split(/(<kbd>[^<]+<\/kbd>)/g).map((part, index) => {
+    if (index % 2 === 1) {
+      const shortcutMatch =
+        part[0] === "<" && part.match(/^<kbd>([^<]+)<\/kbd>$/);
+      return <kbd key={index}>{shortcutMatch ? shortcutMatch[1] : part}</kbd>;
+    }
+    return part;
+  });
+
+  return <>{hintJSX}</>;
+};
+
 export const HintViewer = ({
   appState,
   isMobile,
@@ -324,22 +346,11 @@ export const HintViewer = ({
     return null;
   }
 
-  const hint = Array.isArray(hints)
-    ? hints.map((hint) => hint.replace(/\. ?$/, "")).join(", ")
-    : hints;
-
-  const hintJSX = hint.split(/(<kbd>[^<]+<\/kbd>)/g).map((part, index) => {
-    if (index % 2 === 1) {
-      const shortcutMatch =
-        part[0] === "<" && part.match(/^<kbd>([^<]+)<\/kbd>$/);
-      return <kbd key={index}>{shortcutMatch ? shortcutMatch[1] : part}</kbd>;
-    }
-    return part;
-  });
-
   return (
     <div className="HintViewer">
-      <span>{hintJSX}</span>
+      <span>
+        <HintContent hints={hints} />
+      </span>
     </div>
   );
 };

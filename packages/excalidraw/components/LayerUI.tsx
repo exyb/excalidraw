@@ -19,11 +19,7 @@ import { ShapeCache } from "@excalidraw/element";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
-import {
-  actionShortcuts,
-  actionToggleMinimap,
-  actionToggleStats,
-} from "../actions";
+import { actionToggleMinimap, actionToggleStats } from "../actions";
 import { trackEvent } from "../analytics";
 import { TunnelsContext, useInitializeTunnels } from "../context/tunnels";
 import { UIAppStateContext } from "../context/ui-appState";
@@ -697,9 +693,10 @@ const LayerUI = ({
                           )}
                           {defaultUIEnabled && (
                             <HelpButton
-                              onClick={() =>
-                                actionManager.executeAction(actionShortcuts)
-                              }
+                              appState={appState}
+                              editorInterface={editorInterface}
+                              app={app}
+                              actionManager={actionManager}
                             />
                           )}
                         </div>,
