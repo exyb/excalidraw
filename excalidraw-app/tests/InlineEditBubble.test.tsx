@@ -64,12 +64,14 @@ describe("InlineEditBubble", () => {
     vi.clearAllMocks();
   });
 
-  it("shows only a compact trigger when a shape is selected", async () => {
+  it("shows only a compact magic-wand icon button when a shape is selected", async () => {
     await render(<TestApp />);
     selectRect();
 
     expect(trigger()).not.toBeNull();
-    expect(trigger()?.textContent).toContain("灵感修改");
+    expect(trigger()?.getAttribute("aria-label")).toBe("打开灵感修改");
+    expect(trigger()?.querySelector("svg")).not.toBeNull();
+    expect(trigger()?.textContent?.trim()).toBe("");
     expect(bubble()).toBeNull();
   });
 

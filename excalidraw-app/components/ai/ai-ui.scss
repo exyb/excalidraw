@@ -191,25 +191,28 @@
   }
 }
 
-/* Compact trigger anchored next to a selection before the dialog is opened */
+/* Compact magic-wand icon button anchored next to a selection */
 .ai-bubble-trigger {
   position: fixed;
   z-index: 9;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  height: 28px;
-  border-radius: 999px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
   border: 1px solid var(--color-primary);
   background: var(--island-bg-color);
   color: var(--color-primary);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 600;
   cursor: pointer;
   animation: ai-bubble-in 120ms ease-out;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
 
   &:hover {
     background: var(--color-primary-light);

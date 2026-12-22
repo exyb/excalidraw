@@ -6,6 +6,8 @@ import {
   useExcalidrawStateValue,
 } from "@excalidraw/excalidraw";
 
+import { MagicIcon } from "@excalidraw/excalidraw/components/icons";
+
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { runEdit } from "./aiEdit";
@@ -14,8 +16,8 @@ import type { AIMessage } from "./aiApi";
 
 /** Rendered width of the dialog; also used for clamping it into the viewport. */
 const BUBBLE_WIDTH = 320;
-/** Width of the compact trigger shown before the dialog is opened. */
-const TRIGGER_WIDTH = 104;
+/** Size of the compact icon-only trigger shown before the dialog is opened. */
+const TRIGGER_SIZE = 32;
 /** Gap between the selection's edge and the floating UI. */
 const ANCHOR_GAP = 14;
 /** Room the dialog needs above the selection before it flips below. */
@@ -107,7 +109,7 @@ export const InlineEditBubble = ({
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
     const width = Math.min(
-      expanded ? BUBBLE_WIDTH : TRIGGER_WIDTH,
+      expanded ? BUBBLE_WIDTH : TRIGGER_SIZE,
       viewportWidth - 16,
     );
     const centerX = (topLeft.x + bottomRight.x) / 2;
@@ -154,8 +156,7 @@ export const InlineEditBubble = ({
         title="灵感修改"
         aria-label="打开灵感修改"
       >
-        <span aria-hidden="true">✨</span>
-        <span>灵感修改</span>
+        {MagicIcon}
       </button>
     );
   }
