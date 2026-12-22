@@ -22,6 +22,7 @@ import {
   TEXT_VIEWPORT_PADDING,
   TEXT_MAX_WRAP_WIDTH,
   TEXT_MAX_WRAP_WIDTH_ZOOMED_OUT,
+  ZOOM_STEP,
 } from "@excalidraw/common";
 
 import type { GlobalPoint, Radians } from "@excalidraw/math";
@@ -1008,17 +1009,17 @@ describe("textWysiwyg", () => {
         code: CODES.MINUS,
         ctrlKey: true,
       });
-      expect(h.state.zoom.value).toBe(0.9);
+      expect(h.state.zoom.value).toBe(1 - ZOOM_STEP);
       fireEvent.keyDown(textarea, {
         code: CODES.NUM_SUBTRACT,
         ctrlKey: true,
       });
-      expect(h.state.zoom.value).toBe(0.8);
+      expect(h.state.zoom.value).toBe(1 - 2 * ZOOM_STEP);
       fireEvent.keyDown(textarea, {
         code: CODES.NUM_ADD,
         ctrlKey: true,
       });
-      expect(h.state.zoom.value).toBe(0.9);
+      expect(h.state.zoom.value).toBe(1 - ZOOM_STEP);
       fireEvent.keyDown(textarea, {
         code: CODES.EQUAL,
         ctrlKey: true,

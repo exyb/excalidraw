@@ -1,5 +1,7 @@
 import React from "react";
 
+import { ZOOM_STEP } from "@excalidraw/common";
+
 import { Excalidraw } from "../index";
 
 import {
@@ -64,7 +66,9 @@ describe("zoom menu", () => {
       getMenu()!.querySelector("[data-testid='zoom-menu-zoomIn']")!,
     );
     expect(h.state.zoom.value).toBeGreaterThan(1);
-    expect(getTrigger().textContent).toBe("110%");
+    expect(getTrigger().textContent).toBe(
+      `${Math.round((1 + ZOOM_STEP) * 100)}%`,
+    );
     expect(getMenu()).toBe(null);
   });
 
@@ -82,11 +86,15 @@ describe("zoom menu", () => {
       expect(getResetButton().textContent).toBe("100%");
 
       fireEvent.click(document.querySelector(".zoom-in-button")!);
-      expect(getResetButton().textContent).toBe("110%");
+      expect(getResetButton().textContent).toBe(
+        `${Math.round((1 + ZOOM_STEP) * 100)}%`,
+      );
 
       fireEvent.click(document.querySelector(".zoom-out-button")!);
       fireEvent.click(document.querySelector(".zoom-out-button")!);
-      expect(getResetButton().textContent).toBe("90%");
+      expect(getResetButton().textContent).toBe(
+        `${Math.round((1 - ZOOM_STEP) * 100)}%`,
+      );
 
       fireEvent.click(getResetButton());
       expect(h.state.zoom.value).toBe(1);
