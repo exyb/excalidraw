@@ -198,7 +198,7 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
             />
             <Shortcut
               label={t("helpDialog.editText")}
-              shortcuts={[getShortcutKey("Enter")]}
+              shortcuts={[getShortcutKey("Enter"), getShortcutKey("F2")]}
             />
             <Shortcut
               label={t("helpDialog.textNewLine")}

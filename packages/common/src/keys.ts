@@ -41,6 +41,7 @@ export const KEYS = {
   CTRL_OR_CMD: isDarwin ? "metaKey" : "ctrlKey",
   DELETE: "Delete",
   ENTER: "Enter",
+  F2: "F2",
   ESCAPE: "Escape",
   QUESTION_MARK: "?",
   SPACE: " ",
