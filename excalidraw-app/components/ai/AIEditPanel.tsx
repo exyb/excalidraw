@@ -1,28 +1,20 @@
 import React, { useState } from "react";
 
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-
-import { runEdit } from "./aiEdit";
-
-import type { AIMessage } from "./aiApi";
-
 export const AIEditPanel = ({
-  excalidrawAPI,
   selectedElements,
+  onSubmitEdit,
   onClose,
 }: {
-  excalidrawAPI: ExcalidrawImperativeAPI;
   selectedElements: readonly any[];
+  onSubmitEdit: (text: string, elements: readonly any[]) => void;
   onClose: () => void;
 }) => {
   const [prompt, setPrompt] = useState("");
-  const [messages, setMessages] = useState<AIMessage[]>([]);
-  const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     const text = prompt.trim();
-    if (!text || busy) {
+    if (!text) {
       return;
     }
     if (!selectedElements.length) {
@@ -30,28 +22,11 @@ export const AIEditPanel = ({
       return;
     }
 
-    setBusy(true);
-    setPrompt("");
-    const history = messages.slice(-3);
-    const requestMessages: AIMessage[] = [
-      ...history,
-      { role: "user", content: text },
-    ];
-    setMessages((prev) => [...prev, { role: "user", content: text }]);
-    setStatus("AI 正在修改…");
-
+    setStatus("");
     try {
-      const { reply, count } = await runEdit(
-        excalidrawAPI,
-        selectedElements,
-        requestMessages,
-      );
-      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
-      setStatus(`已应用 ${count} 项修改。`);
+      onSubmitEdit(text, selectedElements);
     } catch (error: any) {
-      setStatus(error.message);
-    } finally {
-      setBusy(false);
+      setStatus(error?.message || "AI 请求失败");
     }
   };
 
@@ -70,17 +45,6 @@ export const AIEditPanel = ({
           : "当前未选择图形。请先在画布上框选或点选图形。"}
       </p>
 
-      <div className="ai-chat">
-        {messages.map((message, index) => (
-          <div
-            key={`${index}-${message.role}`}
-            className={`ai-chat__message ai-chat__message--${message.role}`}
-          >
-            {message.content}
-          </div>
-        ))}
-      </div>
-
       <textarea
         className="ai-panel__textarea"
         placeholder="描述你希望如何修改这些图形…"
@@ -97,9 +61,9 @@ export const AIEditPanel = ({
         <button
           className="ai-panel__button"
           onClick={handleSubmit}
-          disabled={busy || !prompt.trim()}
+          disabled={!prompt.trim()}
         >
-          {busy ? "处理中…" : "应用修改"}
+          应用修改
         </button>
       </div>
       {status && <p className="ai-panel__status">{status}</p>}

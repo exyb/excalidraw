@@ -5,7 +5,7 @@ import {
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { editDiagram } from "./aiApi";
+import { editDiagram, streamAI } from "./aiApi";
 
 import type { AIMessage, AIEditOperation } from "./aiApi";
 
@@ -152,6 +152,28 @@ export const runEdit = async (
   const count = applyEditOperations(excalidrawAPI, result.operations || []);
   return {
     reply: result.reply || `已应用 ${count} 项修改。`,
+    count,
+  };
+};
+
+/**
+ * Streaming variant of `runEdit`: emits the assistant reply incrementally while
+ * it arrives, then applies the returned operations to the live scene.
+ */
+export const runEditStream = async (
+  excalidrawAPI: ExcalidrawImperativeAPI,
+  elements: readonly any[],
+  messages: AIMessage[],
+  onDelta: (fullText: string) => void,
+): Promise<EditOutcome> => {
+  const { reply, operations } = await streamAI({
+    messages,
+    elements: slimElements(elements),
+    onDelta,
+  });
+  const count = applyEditOperations(excalidrawAPI, operations || []);
+  return {
+    reply: reply || `已应用 ${count} 项修改。`,
     count,
   };
 };

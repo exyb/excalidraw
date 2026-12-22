@@ -97,3 +97,126 @@ export const beautifySketch = (image: string, prompt: string) =>
     method: "POST",
     body: JSON.stringify({ image, prompt }),
   });
+
+export interface AIStreamEvent {
+  type: "content" | "operations" | "done" | "error";
+  delta?: string;
+  operations?: AIEditOperation[];
+  error?: { message?: string };
+}
+
+export interface StreamAIOptions {
+  messages: AIMessage[];
+  /** Omit (or pass null) for a plain copilot chat without diagram edits. */
+  elements?: readonly Record<string, unknown>[] | null;
+  onDelta?: (fullText: string) => void;
+  onOperations?: (operations: AIEditOperation[]) => void;
+  signal?: AbortSignal;
+}
+
+const parseSSEFrames = async (
+  body: ReadableStream<Uint8Array>,
+  onEvent: (event: AIStreamEvent) => void,
+) => {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  const handleLine = (line: string) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("data:")) {
+      return;
+    }
+    const data = trimmed.slice(5).trim();
+    if (!data) {
+      return;
+    }
+    try {
+      onEvent(JSON.parse(data) as AIStreamEvent);
+    } catch {
+      // Ignore malformed SSE frames rather than dropping the whole stream.
+    }
+  };
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+      lines.forEach(handleLine);
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      handleLine(buffer);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+};
+
+/**
+ * Streams the assistant reply via SSE. With `elements` the backend also returns
+ * diagram operations once the reply has been emitted; without them it is a
+ * plain copilot conversation turn.
+ */
+export const streamAI = async ({
+  messages,
+  elements,
+  onDelta,
+  onOperations,
+  signal,
+}: StreamAIOptions): Promise<{
+  reply: string;
+  operations: AIEditOperation[];
+}> => {
+  const response = await fetch(`${AI_BASE}/v1/ai/edit-diagram/streaming`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+    },
+    body: JSON.stringify({ messages, elements: elements ?? null }),
+    signal,
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    let parsed: any = null;
+    try {
+      parsed = text ? JSON.parse(text) : null;
+    } catch {
+      throw new Error(text?.slice(0, 300) || `请求失败: ${response.status}`);
+    }
+    throw new Error(parsed?.error || `请求失败: ${response.status}`);
+  }
+
+  if (!response.body) {
+    throw new Error("流式响应不可用");
+  }
+
+  let reply = "";
+  let operations: AIEditOperation[] = [];
+  let streamError: Error | null = null;
+
+  await parseSSEFrames(response.body, (event) => {
+    if (event.type === "content" && event.delta) {
+      reply += event.delta;
+      onDelta?.(reply);
+    } else if (event.type === "operations" && Array.isArray(event.operations)) {
+      operations = event.operations;
+      onOperations?.(operations);
+    } else if (event.type === "error") {
+      streamError = new Error(event.error?.message || "AI 请求失败");
+    }
+  });
+
+  if (streamError) {
+    throw streamError;
+  }
+
+  return { reply, operations };
+};

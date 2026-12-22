@@ -13,6 +13,8 @@ const configLib = await import("../lib/config.mjs");
 const mockLib = await import("../lib/mock.mjs");
 const scenesLib = await import("../lib/scenes.mjs");
 const mcpLib = await import("../lib/mcp.mjs");
+const streamingLib = await import("../lib/streaming.mjs");
+const providersLib = await import("../lib/providers.mjs");
 
 function resetConfig() {
   configLib.saveConfig({
@@ -183,6 +185,34 @@ test("MCP initialize、tools/list 与 generate_diagram", async () => {
   });
   assert.notEqual(generated.result.isError, true);
   assert.match(generated.result.content[0].text, /mermaid/);
+});
+
+test("Copilot 流式事件包含分块回复、编辑操作与结束标记", async () => {
+  const chatEvents = await streamingLib.buildAIStreamEvents({
+    messages: [{ role: "user", content: "你好" }],
+    elements: null,
+  });
+  assert.equal(chatEvents.at(-1).type, "done");
+  assert.ok(chatEvents.some((event) => event.type === "content"));
+  assert.ok(!chatEvents.some((event) => event.type === "operations"));
+  assert.match(chatEvents.map((e) => e.delta || "").join(""), /你好/);
+
+  const editEvents = await streamingLib.buildAIStreamEvents({
+    messages: [{ role: "user", content: "改成蓝色" }],
+    elements: [{ id: "a", type: "rectangle" }],
+  });
+  assert.ok(editEvents.some((event) => event.type === "content"));
+  assert.equal(editEvents.at(-1).type, "done");
+  const operations = editEvents.find((event) => event.type === "operations");
+  assert.equal(operations.operations.length, 1);
+  assert.equal(operations.operations[0].changes.backgroundColor, "#a5d8ff");
+});
+
+test("Copilot 纯聊天在离线模式下也会给出回复", async () => {
+  const reply = await providersLib.callChat([
+    { role: "user", content: "这个流程合理吗" },
+  ]);
+  assert.match(reply, /这个流程合理吗/);
 });
 
 test("MCP 写工具遵守只读 Key 与 AI 总开关", async () => {

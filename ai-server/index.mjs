@@ -17,6 +17,7 @@ import {
 } from "./lib/providers.mjs";
 import { BEAUTIFY_SYSTEM, MERMAID_SYSTEM } from "./lib/prompts.mjs";
 import { handleMcpRequest } from "./lib/mcp.mjs";
+import { buildAIStreamEvents, splitReply, streamDelayMs } from "./lib/streaming.mjs";
 import {
   createEmptyScene,
   deleteScene,
@@ -61,24 +62,32 @@ async function readBody(req) {
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
-function streamSSE(res, text) {
-  res.writeHead(200, {
-    ...cors,
-    "Content-Type": "text/event-stream; charset=utf-8",
-    "Cache-Control": "no-cache, no-transform",
-    Connection: "keep-alive",
-    "X-Accel-Buffering": "no",
-    "X-Ratelimit-Limit": "1000",
-    "X-Ratelimit-Remaining": "999",
-  });
-  const chunks = String(text || "").match(/[\s\S]{1,160}/g) || [""];
-  chunks.forEach((delta) => {
-    res.write(`data: ${JSON.stringify({ type: "content", delta })}\n\n`);
-  });
-  res.write(
-    `data: ${JSON.stringify({ type: "done", finishReason: "stop" })}\n\n`,
-  );
+const sseHeaders = {
+  ...cors,
+  "Content-Type": "text/event-stream; charset=utf-8",
+  "Cache-Control": "no-cache, no-transform",
+  Connection: "keep-alive",
+  "X-Accel-Buffering": "no",
+  "X-Ratelimit-Limit": "1000",
+  "X-Ratelimit-Remaining": "999",
+};
+
+async function streamEvents(res, events, delayMs = 0) {
+  res.writeHead(200, sseHeaders);
+  for (const event of events) {
+    res.write(`data: ${JSON.stringify(event)}\n\n`);
+    if (delayMs) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
   res.end();
+}
+
+function streamSSE(res, text) {
+  return streamEvents(res, [
+    ...splitReply(text, 160).map((delta) => ({ type: "content", delta })),
+    { type: "done", finishReason: "stop" },
+  ]);
 }
 
 async function route(req, res) {
@@ -154,6 +163,15 @@ async function route(req, res) {
     const elements = Array.isArray(body.elements) ? body.elements : [];
     const result = await callEdit(messages, elements);
     return send(res, 200, result);
+  }
+
+  if (path === "/v1/ai/edit-diagram/streaming" && req.method === "POST") {
+    requireWritable();
+    const body = await readBody(req);
+    const messages = Array.isArray(body.messages) ? body.messages : [];
+    const elements = Array.isArray(body.elements) ? body.elements : null;
+    const events = await buildAIStreamEvents({ messages, elements });
+    return streamEvents(res, events, streamDelayMs());
   }
 
   if (path === "/v1/ai/beautify" && req.method === "POST") {

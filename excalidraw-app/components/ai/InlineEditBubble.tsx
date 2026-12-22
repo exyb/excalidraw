@@ -10,10 +10,6 @@ import { MagicIcon } from "@excalidraw/excalidraw/components/icons";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { runEdit } from "./aiEdit";
-
-import type { AIMessage } from "./aiApi";
-
 /** Rendered width of the dialog; also used for clamping it into the viewport. */
 const BUBBLE_WIDTH = 320;
 /** Size of the compact icon-only trigger shown before the dialog is opened. */
@@ -32,16 +28,15 @@ const TRIGGER_SPACE_ABOVE = 42;
 export const InlineEditBubble = ({
   excalidrawAPI,
   onExpand,
+  onSubmitEdit,
 }: {
   excalidrawAPI: ExcalidrawImperativeAPI;
   onExpand: () => void;
+  onSubmitEdit: (text: string, elements: readonly any[]) => void;
 }) => {
   const [prompt, setPrompt] = useState("");
-  const [messages, setMessages] = useState<AIMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
-  // Bumped after every applied edit so the bubble re-anchors to the new bounds.
-  const [revision, setRevision] = useState(0);
   // Selecting a shape only reveals the trigger; the dialog opens on demand.
   const [expanded, setExpanded] = useState(false);
 
@@ -76,17 +71,16 @@ export const InlineEditBubble = ({
     return excalidrawAPI
       .getSceneElements()
       .filter((element) => !element.isDeleted && ids.has(element.id));
-    // `layoutKey`/`revision` are invalidation keys rather than inputs: element
-    // bounds change on drag/resize (which moves the viewport) and after every
-    // applied edit, and neither is observable through a plain dependency.
+    // `layoutKey` is an invalidation key rather than an input: element bounds
+    // change on drag/resize (which moves the viewport), which is not observable
+    // through a plain dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [excalidrawAPI, selectionKey, layoutKey, revision]);
+  }, [excalidrawAPI, selectionKey, layoutKey]);
 
-  // A fresh selection starts a fresh conversation, collapsed back to the
-  // trigger so the dialog never pops up on its own.
+  // A fresh selection collapses back to the trigger so the dialog never pops
+  // up on its own.
   useEffect(() => {
     setExpanded(false);
-    setMessages([]);
     setStatus("");
     setPrompt("");
   }, [selectionKey]);
@@ -161,7 +155,7 @@ export const InlineEditBubble = ({
     );
   }
 
-  const submit = async () => {
+  const submit = () => {
     const text = prompt.trim();
     if (!text || busy || !selectedElements.length) {
       return;
@@ -169,25 +163,12 @@ export const InlineEditBubble = ({
 
     setBusy(true);
     setPrompt("");
-    const requestMessages: AIMessage[] = [
-      ...messages.slice(-3),
-      { role: "user", content: text },
-    ];
-    setMessages(requestMessages);
-    setStatus("AI 正在修改…");
-
+    setStatus("");
+    // Hand off to the dock so the reply streams in the Copilot chat panel.
     try {
-      const { reply, count } = await runEdit(
-        excalidrawAPI,
-        selectedElements,
-        requestMessages,
-      );
-      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
-      setStatus(count ? `已应用 ${count} 项修改。` : "没有可应用的修改。");
-      setRevision((value) => value + 1);
+      onSubmitEdit(text, selectedElements);
     } catch (error: any) {
-      setStatus(error.message);
-    } finally {
+      setStatus(error?.message || "AI 请求失败");
       setBusy(false);
     }
   };

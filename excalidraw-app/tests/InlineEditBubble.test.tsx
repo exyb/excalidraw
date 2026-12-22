@@ -22,7 +22,11 @@ let api: ExcalidrawImperativeAPI | null = null;
 const BubbleBridge = () => {
   const instance = useExcalidrawAPI();
   return instance ? (
-    <InlineEditBubble excalidrawAPI={instance} onExpand={() => {}} />
+    <InlineEditBubble
+      excalidrawAPI={instance}
+      onExpand={() => {}}
+      onSubmitEdit={() => {}}
+    />
   ) : null;
 };
 

@@ -137,6 +137,28 @@ export async function callTextWithFallback(messages, fallback) {
   }
 }
 
+export function chatFallback(messages) {
+  const last = [...(messages || [])]
+    .reverse()
+    .find((m) => m && m.role === "user" && m.content);
+  const prompt = String(last?.content || "你好").slice(0, 60);
+  return `（离线演示模式）已收到「${prompt}」。当前未配置真实模型，可继续描述想如何调整画布中的图形；配置 API Key 后即可获得完整的对话回复。`;
+}
+
+export async function callChat(messages) {
+  return callTextWithFallback(
+    [
+      {
+        role: "system",
+        content:
+          "You are a helpful Excalidraw AI copilot. Reply concisely in the user's language and help them reason about or improve their diagram.",
+      },
+      ...normalizeMessages(messages),
+    ],
+    () => chatFallback(messages),
+  );
+}
+
 export async function callDiagram(prompt) {
   return callTextWithFallback(
     [
