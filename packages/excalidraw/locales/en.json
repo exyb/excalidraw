@@ -248,6 +248,7 @@
       "renameTitle": "Rename category",
       "save": "Save",
       "selectLabel": "Import to category",
+      "targetLabel": "Category",
       "namePlaceholder": "Category name",
       "createNew": "+ New category...",
       "import": "Import",

@@ -241,6 +241,7 @@
       "renameTitle": "重命名分类",
       "save": "保存",
       "selectLabel": "导入到分类",
+      "targetLabel": "分类",
       "namePlaceholder": "输入分类名称",
       "createNew": "＋ 新建分类…",
       "import": "导入",

@@ -894,6 +894,7 @@ export default function LibraryMenuItems({
               ? t("library.category.createTitle")
               : t("library.category.renameTitle")
           }
+          label={t("library.category.targetLabel")}
           categories={namedCategories}
           initialCategory={
             categoryDialog.kind === "rename" ? categoryDialog.category : ""

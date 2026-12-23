@@ -11,6 +11,7 @@ const NEW_CATEGORY_VALUE = "__new__";
 
 export const LibraryCategoryDialog = ({
   title,
+  label,
   categories,
   initialCategory = "",
   confirmLabel,
@@ -18,6 +19,7 @@ export const LibraryCategoryDialog = ({
   onClose,
 }: {
   title: string;
+  label: string;
   categories: readonly string[];
   initialCategory?: string;
   confirmLabel: string;
@@ -54,7 +56,7 @@ export const LibraryCategoryDialog = ({
           className="library-category-dialog__label"
           htmlFor="library-category-select"
         >
-          {t("library.category.selectLabel")}
+          {label}
         </label>
         <select
           id="library-category-select"

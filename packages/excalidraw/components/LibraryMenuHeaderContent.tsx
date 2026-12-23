@@ -318,6 +318,7 @@ export const LibraryDropdownMenuButton: React.FC<{
       {pendingImportBlob && (
         <LibraryCategoryDialog
           title={t("library.category.importTitle")}
+          label={t("library.category.selectLabel")}
           categories={libraryItemsData.libraryItems.reduce<string[]>(
             (acc, item) => {
               if (item.category && !acc.includes(item.category)) {
