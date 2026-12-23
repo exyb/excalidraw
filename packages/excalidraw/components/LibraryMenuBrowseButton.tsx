@@ -1,5 +1,6 @@
 import { VERSIONS } from "@excalidraw/common";
 
+import { getTauriInvoke } from "../data/filesystem";
 import { t } from "../i18n";
 
 import type { ExcalidrawProps, UIAppState } from "../types";
@@ -24,6 +25,17 @@ const LibraryMenuBrowseButton = ({
         VERSIONS.excalidrawLibrary
       }`}
       target="_excalidraw_libraries"
+      onClick={(event) => {
+        // WebKitGTK's WebView doesn't reliably open custom-target anchors in
+        // the OS browser. On desktop, delegate the URL to the native command.
+        const invoke = getTauriInvoke();
+        if (!invoke) {
+          return;
+        }
+        const url = event.currentTarget.href;
+        event.preventDefault();
+        void invoke("open_external_url", { url });
+      }}
     >
       {t("labels.libraries")}
     </a>

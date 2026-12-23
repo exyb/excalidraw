@@ -110,6 +110,18 @@ fn set_window_title(app: tauri::AppHandle, title: String) -> Result<(), String> 
     window.set_title(&title).map_err(|err| err.to_string())
 }
 
+/// Open an external link in the system browser. WebKitGTK doesn't reliably hand
+/// `target="_blank"` or custom-target anchors to the OS browser, so desktop
+/// builds route external links (e.g. "Browse libraries") through this command.
+#[tauri::command]
+#[allow(deprecated)] // tauri-plugin-shell 2 is already bundled; avoids adding opener crate
+fn open_external_url(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err("only http(s) URLs are allowed".to_string());
+    }
+    app.shell().open(&url, None).map_err(|err| err.to_string())
+}
+
 /// Keeps the sidecar handle so the AI server can be stopped when the app exits,
 /// otherwise the orphaned node process keeps holding `AI_PORT` and the next
 /// launch fails to bind it.
@@ -130,7 +142,8 @@ pub fn run() {
             pick_open_file,
             write_desktop_file,
             read_desktop_file,
-            set_window_title
+            set_window_title,
+            open_external_url
         ])
         .setup(|app| {
             let handle = app.handle().clone();
