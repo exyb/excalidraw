@@ -1,3 +1,7 @@
+import { pointFrom } from "@excalidraw/math";
+
+import type { GlobalPoint } from "@excalidraw/math";
+
 import {
   bindBindingElementToFixedPoint,
   getCenteredFixedPointForBinding,
@@ -70,9 +74,20 @@ export const actionAlignArrowsToShapeCenters = register({
     let changed = false;
     for (const arrow of selectedArrows) {
       let arrowChanged = false;
-      for (const [field, startOrEnd] of [
-        ["startBinding", "start"],
-        ["endBinding", "end"],
+      // Snapshot the arrow's endpoint positions before any binding changes so
+      // both ends choose their edge from the original arrow direction.
+      const startPoint = pointFrom<GlobalPoint>(
+        arrow.x + arrow.points[0][0],
+        arrow.y + arrow.points[0][1],
+      );
+      const lastPoint = arrow.points[arrow.points.length - 1];
+      const endPoint = pointFrom<GlobalPoint>(
+        arrow.x + lastPoint[0],
+        arrow.y + lastPoint[1],
+      );
+      for (const [field, startOrEnd, otherEndpoint] of [
+        ["startBinding", "start", endPoint],
+        ["endBinding", "end", startPoint],
       ] as const) {
         const binding = arrow[field];
         if (!binding) {
@@ -86,7 +101,11 @@ export const actionAlignArrowsToShapeCenters = register({
         ) {
           continue;
         }
-        const centered = getCenteredFixedPointForBinding(binding, elementsMap);
+        const centered = getCenteredFixedPointForBinding(
+          binding,
+          elementsMap,
+          otherEndpoint,
+        );
         if (!centered) {
           continue;
         }

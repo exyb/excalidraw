@@ -3674,8 +3674,14 @@ export const bindBindingElementToFixedPoint = (
 };
 
 /**
- * Snaps a binding's fixed-point ratio to the midpoint of the edge the binding
- * is currently attached to. Returns `null` if the target is no longer bindable.
+ * Snaps a binding's fixed-point ratio to the midpoint of the edge facing the
+ * arrow's other endpoint. Returns `null` if the target is no longer bindable.
+ *
+ * `otherEndpoint` is the global position of the opposite end of the arrow: for
+ * a `startBinding`, pass the arrow's end point, and vice versa. Choosing the
+ * edge from the arrow direction (rather than the raw fixed point) produces
+ * tidy, centered connections between shapes even when the original binding
+ * sat inside a shape or near a corner.
  *
  * `normalizeFixedPoint` nudges an exact `0.5` to `0.5001` to avoid arrowheading
  * flips due to floating point imprecision, so the returned ratios are already
@@ -3684,6 +3690,7 @@ export const bindBindingElementToFixedPoint = (
 export const getCenteredFixedPointForBinding = (
   binding: FixedPointBinding,
   elementsMap: ElementsMap,
+  otherEndpoint: GlobalPoint,
 ): FixedPoint | null => {
   const bindableElement = elementsMap.get(binding.elementId);
   if (
@@ -3694,22 +3701,25 @@ export const getCenteredFixedPointForBinding = (
     return null;
   }
 
-  const [fx, fy] = normalizeFixedPoint(binding.fixedPoint);
+  const center = elementCenterPoint(bindableElement, elementsMap);
+  // Work in the element's unrotated local frame so rotated shapes pick the
+  // correct visual edge.
+  const local = pointRotateRads(
+    otherEndpoint,
+    center,
+    -bindableElement.angle as Radians,
+  );
+  const dx = (local[0] - center[0]) / Math.max(bindableElement.width / 2, 1);
+  const dy = (local[1] - center[1]) / Math.max(bindableElement.height / 2, 1);
 
   // For diamonds, edges are diagonal and their midpoints sit at the quadrant
   // centers (0.25 / 0.75), while (0.5, 0) etc. are vertices.
   if (getShapeType(bindableElement) === "diamond") {
-    return [fx >= 0.5 ? 0.75 : 0.25, fy >= 0.5 ? 0.75 : 0.25];
+    return normalizeFixedPoint([dx >= 0 ? 0.75 : 0.25, dy >= 0 ? 0.75 : 0.25]);
   }
 
-  // For rectangles/ellipses/etc., pick the closest of the four edges by
-  // distance from the fixed point to each edge, and return that edge's center.
-  const distances: Array<[number, FixedPoint]> = [
-    [Math.abs(fy - 0), [0.5, 0]], // top
-    [Math.abs(fy - 1), [0.5, 1]], // bottom
-    [Math.abs(fx - 0), [0, 0.5]], // left
-    [Math.abs(fx - 1), [1, 0.5]], // right
-  ];
-  distances.sort((a, b) => a[0] - b[0]);
-  return normalizeFixedPoint(distances[0][1]);
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return normalizeFixedPoint([dx >= 0 ? 1 : 0, 0.5]);
+  }
+  return normalizeFixedPoint([0.5, dy >= 0 ? 1 : 0]);
 };
