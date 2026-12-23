@@ -17,7 +17,7 @@ import {
 } from "./lib/providers.mjs";
 import { BEAUTIFY_SYSTEM, MERMAID_SYSTEM } from "./lib/prompts.mjs";
 import { handleMcpRequest } from "./lib/mcp.mjs";
-import { buildAIStreamEvents, splitReply, streamDelayMs } from "./lib/streaming.mjs";
+import { emitAIStreamEvents, splitReply } from "./lib/streaming.mjs";
 import {
   createEmptyScene,
   deleteScene,
@@ -170,8 +170,21 @@ async function route(req, res) {
     const body = await readBody(req);
     const messages = Array.isArray(body.messages) ? body.messages : [];
     const elements = Array.isArray(body.elements) ? body.elements : null;
-    const events = await buildAIStreamEvents({ messages, elements });
-    return streamEvents(res, events, streamDelayMs());
+    res.socket?.setNoDelay?.(true);
+    res.writeHead(200, sseHeaders);
+    await emitAIStreamEvents({
+      messages,
+      elements,
+      emit: (event) => {
+        if (!res.writableEnded) {
+          res.write(`data: ${JSON.stringify(event)}\n\n`);
+        }
+      },
+    });
+    if (!res.writableEnded) {
+      res.end();
+    }
+    return;
   }
 
   if (path === "/v1/ai/beautify" && req.method === "POST") {

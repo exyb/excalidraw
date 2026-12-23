@@ -33,6 +33,7 @@ export const AIDock = ({
   const [sessions, setSessions] = useState(loadCopilotSessions);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<"" | "thinking" | "replying">("");
   const [status, setStatus] = useState("");
 
   const activeSession =
@@ -71,16 +72,22 @@ export const AIDock = ({
       messages: [...session.messages, message],
     }));
 
-  const setStreamReply = (sessionId: string, content: string) =>
+  const patchStreamMessage = (
+    sessionId: string,
+    patch: Partial<Pick<AIMessage, "content" | "reasoning">>,
+  ) =>
     updateSession(sessionId, (session) => {
       const messages = [...session.messages];
       if (
         messages.length &&
         messages[messages.length - 1].role === "assistant"
       ) {
-        messages[messages.length - 1] = { role: "assistant", content };
+        messages[messages.length - 1] = {
+          ...messages[messages.length - 1],
+          ...patch,
+        };
       } else {
-        messages.push({ role: "assistant", content });
+        messages.push({ role: "assistant", content: "", ...patch });
       }
       return { ...session, messages };
     });
@@ -98,15 +105,27 @@ export const AIDock = ({
 
     const sessionId = activeSession.id;
     const requestMessages: AIMessage[] = [
-      ...activeSession.messages.slice(-3),
+      ...activeSession.messages.slice(-3).map(({ role, content }) => ({
+        role,
+        content,
+      })),
       { role: "user", content: trimmed },
     ];
 
     setPanel("copilot");
     setCopilotView("chat");
     setBusy(true);
+    setPhase("thinking");
     setStatus(editElements ? "AI 正在修改…" : "AI 正在回复…");
     appendMessage(sessionId, { role: "user", content: trimmed });
+
+    const live = {
+      onReasoning: (fullReasoning: string) =>
+        patchStreamMessage(sessionId, { reasoning: fullReasoning }),
+      onPhase: (next: "thinking" | "replying") => setPhase(next),
+      onDelta: (fullText: string) =>
+        patchStreamMessage(sessionId, { content: fullText }),
+    };
 
     try {
       const outcome = editElements
@@ -114,31 +133,25 @@ export const AIDock = ({
             excalidrawAPI,
             editElements,
             requestMessages,
-            (fullText) => setStreamReply(sessionId, fullText),
+            live.onDelta,
+            { onReasoning: live.onReasoning, onPhase: live.onPhase },
           )
         : await (async () => {
-            let fullText = "";
             const { reply } = await streamAI({
               messages: requestMessages,
               elements: null,
-              onDelta: (text) => {
-                fullText = text;
-                setStreamReply(sessionId, fullText);
-              },
+              ...live,
             });
-            return { reply: fullText || reply, count: 0 };
+            return { reply, count: 0 };
           })();
 
-      setStreamReply(sessionId, outcome.reply);
+      patchStreamMessage(sessionId, { content: outcome.reply });
       setStatus(outcome.count ? `已应用 ${outcome.count} 项修改。` : "");
     } catch (error: any) {
       updateSession(sessionId, (session) => {
         const messages = [...session.messages];
-        if (
-          messages.length &&
-          messages[messages.length - 1].role === "assistant" &&
-          !messages[messages.length - 1].content
-        ) {
+        const last = messages[messages.length - 1];
+        if (last?.role === "assistant" && !last.content && !last.reasoning) {
           messages.pop();
         }
         return { ...session, messages };
@@ -146,6 +159,7 @@ export const AIDock = ({
       setStatus(error?.message || "AI 请求失败");
     } finally {
       setBusy(false);
+      setPhase("");
     }
   };
 
@@ -213,6 +227,7 @@ export const AIDock = ({
             activeSession={activeSession}
             view={copilotView}
             busy={busy}
+            phase={phase}
             status={status}
             onSubmit={(text) => submitPrompt(text)}
             onNewSession={handleNewSession}

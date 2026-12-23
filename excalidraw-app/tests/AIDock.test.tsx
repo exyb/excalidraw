@@ -105,6 +105,7 @@ const mockStream = (reply: string) => {
     onDelta?.(reply);
     return {
       reply,
+      reasoning: "",
       operations: [
         {
           type: "update",
@@ -221,5 +222,71 @@ describe("AIDock radial fan and Copilot chat", () => {
     expect(streamAI).toHaveBeenCalledWith(
       expect.objectContaining({ elements: expect.any(Array) }),
     );
+  });
+
+  it("streams live reasoning before the reply and lets it collapse", async () => {
+    await render(<TestApp />);
+    fireEvent.click(core()!);
+
+    let emitReasoning: (text: string) => void = () => {};
+    let emitPhase: (phase: "thinking" | "replying") => void = () => {};
+    let emitDelta: (text: string) => void = () => {};
+    let finish: () => void = () => {};
+    vi.mocked(streamAI).mockImplementation(
+      ({ onReasoning, onPhase, onDelta }: any) => {
+        emitReasoning = onReasoning;
+        emitPhase = onPhase;
+        emitDelta = onDelta;
+        return new Promise((resolve) => {
+          finish = () =>
+            resolve({ reply: "结论", reasoning: "逐步推理", operations: [] });
+        });
+      },
+    );
+
+    fireEvent.change(document.querySelector(".ai-copilot__input")!, {
+      target: { value: "这个流程合理吗" },
+    });
+    fireEvent.click(document.querySelector(".ai-copilot__send")!);
+
+    // Before the first token arrives, show an animated thinking placeholder.
+    expect(document.querySelector(".ai-copilot__thinking-dots")).not.toBeNull();
+    expect(document.querySelector(".ai-copilot__send")?.textContent).toBe(
+      "思考中…",
+    );
+
+    await act(async () => {
+      emitPhase("thinking");
+      emitReasoning("先梳理");
+    });
+    expect(
+      document.querySelector(".ai-copilot__reasoning-body")?.textContent,
+    ).toContain("先梳理");
+    expect(
+      document.querySelector(".ai-copilot__reasoning-head")?.textContent,
+    ).toContain("进行中");
+
+    await act(async () => {
+      emitPhase("replying");
+      emitReasoning("先梳理节点");
+      emitDelta("结论");
+    });
+    expect(
+      document.querySelector(".ai-copilot__reasoning-head")?.textContent,
+    ).toBe("思考过程▾");
+    expect(
+      document.querySelector(
+        ".ai-copilot__message--assistant .ai-copilot__content",
+      )?.textContent,
+    ).toBe("结论");
+    expect(document.querySelector(".ai-copilot__send")?.textContent).toBe(
+      "回复中…",
+    );
+
+    await act(async () => {
+      finish();
+    });
+    fireEvent.click(document.querySelector(".ai-copilot__reasoning-head")!);
+    expect(document.querySelector(".ai-copilot__reasoning-body")).toBeNull();
   });
 });

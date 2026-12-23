@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, test } from "node:test";
@@ -149,10 +150,7 @@ test("页面重命名（存在性、重名、空名称与画布名称同步）",
   assert.throws(() => scenesLib.renameScene("新名称", "   "), /不能为空/);
 
   scenesLib.createEmptyScene("已存在");
-  assert.throws(
-    () => scenesLib.renameScene("新名称", "已存在"),
-    /场景已存在/,
-  );
+  assert.throws(() => scenesLib.renameScene("新名称", "已存在"), /场景已存在/);
 
   const noop = scenesLib.renameScene("新名称", "新名称");
   assert.equal(noop.renamed, false);
@@ -206,6 +204,96 @@ test("Copilot 流式事件包含分块回复、编辑操作与结束标记", asy
   const operations = editEvents.find((event) => event.type === "operations");
   assert.equal(operations.operations.length, 1);
   assert.equal(operations.operations[0].changes.backgroundColor, "#a5d8ff");
+});
+
+test("Copilot 实时发出思考过程与阶段切换", async () => {
+  const events = [];
+  await streamingLib.emitAIStreamEvents({
+    messages: [{ role: "user", content: "你好" }],
+    elements: null,
+    emit: (event) => events.push(event),
+  });
+  assert.equal(events[0].type, "phase");
+  assert.equal(events[0].phase, "thinking");
+  const firstReasoning = events.findIndex(
+    (event) => event.type === "reasoning",
+  );
+  const firstContent = events.findIndex((event) => event.type === "content");
+  assert.ok(firstReasoning > 0 && firstContent > firstReasoning);
+  assert.ok(
+    events.some(
+      (event) => event.type === "phase" && event.phase === "replying",
+    ),
+  );
+  assert.match(
+    events
+      .filter((event) => event.type === "reasoning")
+      .map((event) => event.delta)
+      .join(""),
+    /你好/,
+  );
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("OpenAI 兼容上游原生流式透传 reasoning_content 与 content", async () => {
+  let receivedBody = "";
+  const upstream = http.createServer((req, res) => {
+    req.on("data", (chunk) => {
+      receivedBody += chunk;
+    });
+    req.on("end", () => {
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      res.write(
+        'data: {"choices":[{"delta":{"reasoning_content":"先分析","content":""}}]}\n\n',
+      );
+      setTimeout(() => {
+        res.write(
+          'data: {"choices":[{"delta":{"reasoning_content":"再确认","content":""}}]}\n\n',
+        );
+        res.write('data: {"choices":[{"delta":{"content":"结果"}}]}\n\n');
+        res.write("data: [DONE]\n\n");
+        res.end();
+      }, 10);
+    });
+  });
+  await new Promise((resolve) => upstream.listen(0, "127.0.0.1", resolve));
+  try {
+    const port = upstream.address().port;
+    configLib.saveConfig({
+      provider: "openai",
+      apiKey: "sk-test",
+      baseUrl: `http://127.0.0.1:${port}/v1`,
+      model: "fake-model",
+    });
+    const events = [];
+    await streamingLib.emitAIStreamEvents({
+      messages: [{ role: "user", content: "测试" }],
+      elements: null,
+      emit: (event) => events.push(event),
+    });
+    assert.equal(JSON.parse(receivedBody).stream, true);
+    assert.deepEqual(
+      events
+        .filter((event) => event.type === "reasoning")
+        .map((event) => event.delta),
+      ["先分析", "再确认"],
+    );
+    assert.deepEqual(
+      events
+        .filter((event) => event.type === "content")
+        .map((event) => event.delta),
+      ["结果"],
+    );
+    assert.deepEqual(
+      events
+        .filter((event) => event.type === "phase")
+        .map((event) => event.phase),
+      ["thinking", "replying"],
+    );
+    assert.equal(events.at(-1).type, "done");
+  } finally {
+    upstream.close();
+  }
 });
 
 test("Copilot 纯聊天在离线模式下也会给出回复", async () => {

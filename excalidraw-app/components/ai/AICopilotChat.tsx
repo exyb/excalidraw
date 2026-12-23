@@ -29,6 +29,7 @@ export const AICopilotChat = ({
   activeSession,
   view,
   busy,
+  phase,
   status,
   onSubmit,
   onNewSession,
@@ -42,6 +43,7 @@ export const AICopilotChat = ({
   activeSession: CopilotSession;
   view: CopilotView;
   busy: boolean;
+  phase: "" | "thinking" | "replying";
   status: string;
   onSubmit: (text: string) => void;
   onNewSession: () => void;
@@ -52,6 +54,7 @@ export const AICopilotChat = ({
   onClose: () => void;
 }) => {
   const [draft, setDraft] = useState("");
+  const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -129,25 +132,82 @@ export const AICopilotChat = ({
                 和 AI 聊聊画布，或用「AI 改图」直接修改选中的图形。
               </div>
             ) : null}
-            {messages.map((message, index) => (
-              <div
-                key={`${index}-${message.role}`}
-                className={`ai-copilot__message ai-copilot__message--${message.role}`}
-              >
-                {message.content}
-                {busy &&
+            {messages.map((message, index) => {
+              const streamingThis =
+                busy &&
                 index === messages.length - 1 &&
-                message.role === "assistant" ? (
-                  <span className="ai-copilot__cursor" aria-hidden="true" />
-                ) : null}
-              </div>
-            ))}
+                message.role === "assistant";
+              const reasoning =
+                message.role === "assistant" ? message.reasoning : undefined;
+              const isCollapsed = collapsed[index] ?? false;
+              return (
+                <div
+                  key={`${index}-${message.role}`}
+                  className={`ai-copilot__message ai-copilot__message--${message.role}`}
+                >
+                  {reasoning ? (
+                    <div className="ai-copilot__reasoning">
+                      <button
+                        type="button"
+                        className="ai-copilot__reasoning-head"
+                        aria-expanded={!isCollapsed}
+                        onClick={() =>
+                          setCollapsed((prev) => ({
+                            ...prev,
+                            [index]: !isCollapsed,
+                          }))
+                        }
+                      >
+                        <span>
+                          思考过程
+                          {streamingThis && phase === "thinking"
+                            ? " · 进行中"
+                            : ""}
+                        </span>
+                        <span aria-hidden="true">
+                          {isCollapsed ? "▸" : "▾"}
+                        </span>
+                      </button>
+                      {!isCollapsed ? (
+                        <div className="ai-copilot__reasoning-body">
+                          {reasoning}
+                          {streamingThis && phase === "thinking" ? (
+                            <span
+                              className="ai-copilot__thinking-dots"
+                              aria-hidden="true"
+                            >
+                              <i />
+                              <i />
+                              <i />
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {message.content ? (
+                    <span className="ai-copilot__content">
+                      {message.content}
+                    </span>
+                  ) : null}
+                  {streamingThis && phase === "replying" ? (
+                    <span className="ai-copilot__cursor" aria-hidden="true" />
+                  ) : null}
+                </div>
+              );
+            })}
             {busy &&
             (messages.length === 0 ||
-              messages[messages.length - 1].role !== "assistant") ? (
+              messages[messages.length - 1].role !== "assistant" ||
+              (!messages[messages.length - 1].content &&
+                !messages[messages.length - 1].reasoning)) ? (
               <div className="ai-copilot__message ai-copilot__message--assistant">
                 思考中
-                <span className="ai-copilot__cursor" aria-hidden="true" />
+                <span className="ai-copilot__thinking-dots" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
               </div>
             ) : null}
             <div ref={bottomRef} />
@@ -183,7 +243,7 @@ export const AICopilotChat = ({
                 onClick={send}
                 disabled={busy || !draft.trim()}
               >
-                {busy ? "回复中…" : "发送"}
+                {busy ? (phase === "replying" ? "回复中…" : "思考中…") : "发送"}
               </button>
             </div>
           </div>

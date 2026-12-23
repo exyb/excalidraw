@@ -36,6 +36,8 @@ export interface AIConfig {
 export interface AIMessage {
   role: "user" | "assistant" | "system";
   content: string;
+  /** Live reasoning / thinking emitted by models that support it. */
+  reasoning?: string;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -99,8 +101,9 @@ export const beautifySketch = (image: string, prompt: string) =>
   });
 
 export interface AIStreamEvent {
-  type: "content" | "operations" | "done" | "error";
+  type: "reasoning" | "content" | "operations" | "phase" | "done" | "error";
   delta?: string;
+  phase?: "thinking" | "replying";
   operations?: AIEditOperation[];
   error?: { message?: string };
 }
@@ -109,6 +112,8 @@ export interface StreamAIOptions {
   messages: AIMessage[];
   /** Omit (or pass null) for a plain copilot chat without diagram edits. */
   elements?: readonly Record<string, unknown>[] | null;
+  onReasoning?: (fullReasoning: string) => void;
+  onPhase?: (phase: "thinking" | "replying") => void;
   onDelta?: (fullText: string) => void;
   onOperations?: (operations: AIEditOperation[]) => void;
   signal?: AbortSignal;
@@ -166,11 +171,14 @@ const parseSSEFrames = async (
 export const streamAI = async ({
   messages,
   elements,
+  onReasoning,
+  onPhase,
   onDelta,
   onOperations,
   signal,
 }: StreamAIOptions): Promise<{
   reply: string;
+  reasoning: string;
   operations: AIEditOperation[];
 }> => {
   const response = await fetch(`${AI_BASE}/v1/ai/edit-diagram/streaming`, {
@@ -199,11 +207,17 @@ export const streamAI = async ({
   }
 
   let reply = "";
+  let reasoning = "";
   let operations: AIEditOperation[] = [];
   let streamError: Error | null = null;
 
   await parseSSEFrames(response.body, (event) => {
-    if (event.type === "content" && event.delta) {
+    if (event.type === "reasoning" && event.delta) {
+      reasoning += event.delta;
+      onReasoning?.(reasoning);
+    } else if (event.type === "phase" && event.phase) {
+      onPhase?.(event.phase);
+    } else if (event.type === "content" && event.delta) {
       reply += event.delta;
       onDelta?.(reply);
     } else if (event.type === "operations" && Array.isArray(event.operations)) {
@@ -218,5 +232,5 @@ export const streamAI = async ({
     throw streamError;
   }
 
-  return { reply, operations };
+  return { reply, reasoning, operations };
 };

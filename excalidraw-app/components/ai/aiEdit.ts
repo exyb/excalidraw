@@ -165,11 +165,16 @@ export const runEditStream = async (
   elements: readonly any[],
   messages: AIMessage[],
   onDelta: (fullText: string) => void,
+  handlers?: {
+    onReasoning?: (fullReasoning: string) => void;
+    onPhase?: (phase: "thinking" | "replying") => void;
+  },
 ): Promise<EditOutcome> => {
   const { reply, operations } = await streamAI({
     messages,
     elements: slimElements(elements),
     onDelta,
+    ...handlers,
   });
   const count = applyEditOperations(excalidrawAPI, operations || []);
   return {

@@ -12,7 +12,7 @@ const json = async (res) => {
   }
 };
 
-function normalizeMessages(messages) {
+export function normalizeMessages(messages) {
   return (messages || [])
     .filter((m) => m && m.content)
     .map((m) => ({
@@ -279,4 +279,271 @@ export async function callImage(prompt, imageDataURL) {
     );
   }
   return mockBeautify(prompt);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Native upstream streaming (reasoning + answer deltas)                       */
+/* -------------------------------------------------------------------------- */
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Incremental SSE frame parser: hands each complete `data:` payload to `onData`
+ * as soon as its terminating blank line (or end of stream) arrives.
+ */
+function createSSEParser(onData) {
+  let buffer = "";
+  let dataLines = [];
+  const flush = () => {
+    if (dataLines.length) {
+      onData(dataLines.join("\n"));
+      dataLines = [];
+    }
+  };
+  return (chunk) => {
+    buffer += chunk;
+    let newline;
+    while ((newline = buffer.search(/\r?\n/)) !== -1) {
+      let line = buffer.slice(0, newline);
+      buffer = buffer.slice(newline + (buffer[newline] === "\r" ? 2 : 1));
+      line = line.replace(/\r$/, "");
+      if (!line.trim()) {
+        flush();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).replace(/^ /, ""));
+      }
+    }
+  };
+}
+
+async function readSSEStream(res, onData) {
+  if (!res.body) {
+    throw new Error("AI provider returned no stream body");
+  }
+  const parser = createSSEParser(onData);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      parser(decoder.decode(value, { stream: true }));
+    }
+    parser(decoder.decode());
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/**
+ * Streams an OpenAI-compatible `/chat/completions` response. Providers such as
+ * OpenAI-compatible MaaS gateways emit `delta.reasoning_content` for the model's
+ * thinking and `delta.content` for the final answer; both are forwarded live.
+ */
+async function openAIStream(config, messages, handlers) {
+  const res = await fetch(withBase(config.baseUrl, "/chat/completions"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${config.apiKey}`,
+    },
+    body: JSON.stringify({
+      model: config.model,
+      messages: normalizeMessages(messages),
+      stream: true,
+    }),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`AI provider ${res.status}: ${text.slice(0, 500)}`);
+  }
+
+  // Some OpenAI-compatible gateways ignore `stream: true` and reply with JSON.
+  if (!(res.headers.get("content-type") || "").includes("text/event-stream")) {
+    const data = await json(res);
+    const message = data.choices?.[0]?.message || {};
+    const reasoning = message.reasoning_content ?? message.reasoning;
+    if (typeof reasoning === "string" && reasoning) {
+      handlers.onReasoning?.(reasoning);
+    }
+    const content = message.content || "";
+    if (content) {
+      handlers.onContent?.(content);
+    }
+    return content;
+  }
+
+  let full = "";
+  await readSSEStream(res, (data) => {
+    if (data === "[DONE]") {
+      return;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(data);
+    } catch {
+      return;
+    }
+    const choice = parsed.choices?.[0] || {};
+    const delta = choice.delta || choice.message || {};
+    const reasoning = delta.reasoning_content ?? delta.reasoning;
+    if (typeof reasoning === "string" && reasoning) {
+      handlers.onReasoning?.(reasoning);
+    }
+    if (typeof delta.content === "string" && delta.content) {
+      full += delta.content;
+      handlers.onContent?.(delta.content);
+    }
+  });
+  return full;
+}
+
+async function anthropicStream(config, messages, handlers) {
+  const normalized = normalizeMessages(messages);
+  const system = normalized
+    .filter((m) => m.role === "system")
+    .map((m) => m.content)
+    .join("\n");
+  const chat = normalized
+    .filter((m) => m.role !== "system")
+    .map((m) => ({ role: m.role, content: m.content }));
+  const res = await fetch(withBase(config.baseUrl, "/messages"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": config.apiKey,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: config.model,
+      max_tokens: 4096,
+      stream: true,
+      ...(system ? { system } : {}),
+      messages: chat,
+    }),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`AI provider ${res.status}: ${text.slice(0, 500)}`);
+  }
+  let full = "";
+  await readSSEStream(res, (data) => {
+    let parsed;
+    try {
+      parsed = JSON.parse(data);
+    } catch {
+      return;
+    }
+    const delta = parsed.delta || {};
+    if (delta.type === "thinking_delta" && delta.thinking) {
+      handlers.onReasoning?.(delta.thinking);
+    } else if (delta.type === "text_delta" && delta.text) {
+      full += delta.text;
+      handlers.onContent?.(delta.text);
+    }
+  });
+  return full;
+}
+
+async function geminiStream(config, messages, handlers) {
+  const normalized = normalizeMessages(messages);
+  const contents = normalized
+    .filter((m) => m.role !== "system")
+    .map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: m.content }],
+    }));
+  const system = normalized
+    .filter((m) => m.role === "system")
+    .map((m) => m.content)
+    .join("\n");
+  const url = withBase(
+    config.baseUrl,
+    `/v1beta/models/${encodeURIComponent(
+      config.model,
+    )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(config.apiKey)}`,
+  );
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents,
+      ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+    }),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`AI provider ${res.status}: ${text.slice(0, 500)}`);
+  }
+  let full = "";
+  await readSSEStream(res, (data) => {
+    let parsed;
+    try {
+      parsed = JSON.parse(data);
+    } catch {
+      return;
+    }
+    for (const part of parsed.candidates?.[0]?.content?.parts || []) {
+      if (!part.text) {
+        continue;
+      }
+      if (part.thought) {
+        handlers.onReasoning?.(part.text);
+      } else {
+        full += part.text;
+        handlers.onContent?.(part.text);
+      }
+    }
+  });
+  return full;
+}
+
+const chunkText = (text, size) =>
+  String(text || "").match(new RegExp(`[\\s\\S]{1,${size}}`, "g")) || [];
+
+async function mockStream(messages, handlers) {
+  const last = [...(messages || [])]
+    .reverse()
+    .find((m) => m && m.role === "user" && m.content);
+  const prompt = String(last?.content || "你好").slice(0, 60);
+  const reasoning = `正在理解「${prompt}」，梳理关键要求并组织简明的回复。`;
+  const content = `（离线演示模式）已收到「${prompt}」。配置真实模型后可看到逐字的思考与回复。`;
+  for (const delta of chunkText(reasoning, 6)) {
+    handlers.onReasoning?.(delta);
+    await sleep(30);
+  }
+  handlers.onPhase?.("replying");
+  for (const delta of chunkText(content, 8)) {
+    handlers.onContent?.(delta);
+    await sleep(16);
+  }
+  return content;
+}
+
+/**
+ * Calls the configured provider with native streaming. Emits reasoning and
+ * answer deltas as they arrive and resolves with the full answer text.
+ */
+export async function streamText(messages, handlers = {}) {
+  const config = loadConfig();
+  if (config.provider === "mock") {
+    return mockStream(messages, handlers);
+  }
+  if (!config.apiKey) {
+    throw new Error("尚未配置 AI API Key，请先在 AI 设置中填写。");
+  }
+  switch (config.provider) {
+    case "anthropic":
+      return anthropicStream(config, messages, handlers);
+    case "gemini":
+      return geminiStream(config, messages, handlers);
+    case "openai":
+    case "grok":
+    case "openrouter":
+      return openAIStream(config, messages, handlers);
+    default:
+      throw new Error(`不支持的 provider: ${config.provider}`);
+  }
 }
