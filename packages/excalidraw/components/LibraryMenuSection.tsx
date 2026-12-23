@@ -29,6 +29,14 @@ interface Props {
   itemsRenderedPerBatch: number;
   /** larger items with their name below */
   showNames?: boolean;
+  onHoverStart?: (info: {
+    svg: SVGSVGElement | undefined;
+    name?: string;
+    x: number;
+    y: number;
+  }) => void;
+  onHoverMove?: (x: number, y: number) => void;
+  onHoverEnd?: () => void;
 }
 
 export const LibraryMenuSectionGrid = ({
@@ -60,6 +68,9 @@ export const LibraryMenuSection = memo(
     svgCache,
     itemsRenderedPerBatch,
     showNames,
+    onHoverStart,
+    onHoverMove,
+    onHoverEnd,
   }: Props) => {
     const [, startTransition] = useTransition();
     const [index, setIndex] = useState(0);
@@ -87,6 +98,9 @@ export const LibraryMenuSection = memo(
               selected={isItemSelected(item.id)}
               onToggle={onItemSelectToggle}
               onDrag={onItemDrag}
+              onHoverStart={onHoverStart}
+              onHoverMove={onHoverMove}
+              onHoverEnd={onHoverEnd}
               key={item?.id ?? i}
             />
           ) : (

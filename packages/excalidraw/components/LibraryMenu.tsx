@@ -29,6 +29,7 @@ import {
   distributeLibraryItemsOnSquareGrid,
   libraryItemsAtom,
 } from "../data/library";
+import { activeLibraryCategoryAtom } from "../data/libraryCategories";
 import { useAtom } from "../editor-jotai";
 import { t } from "../i18n";
 
@@ -84,6 +85,7 @@ const LibraryMenuContent = memo(
     onSelectItems: (id: LibraryItem["id"][]) => void;
   }) => {
     const [libraryItemsData] = useAtom(libraryItemsAtom);
+    const [activeCategory] = useAtom(activeLibraryCategoryAtom);
 
     const _onAddToLibrary = useCallback(
       (elements: LibraryItem["elements"]) => {
@@ -105,6 +107,7 @@ const LibraryMenuContent = memo(
               elements: processedElements,
               id: randomId(),
               created: Date.now(),
+              category: activeCategory || undefined,
             },
             ...libraryItems,
           ];
@@ -115,7 +118,13 @@ const LibraryMenuContent = memo(
         };
         addToLibrary(elements, libraryItemsData.libraryItems);
       },
-      [onAddToLibrary, library, setAppState, libraryItemsData.libraryItems],
+      [
+        activeCategory,
+        onAddToLibrary,
+        library,
+        setAppState,
+        libraryItemsData.libraryItems,
+      ],
     );
 
     const libraryItems = useMemo(

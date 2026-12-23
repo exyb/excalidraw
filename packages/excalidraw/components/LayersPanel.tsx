@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { CaptureUpdateAction } from "@excalidraw/history";
 import { isBoundToContainer } from "@excalidraw/element";
@@ -33,15 +39,30 @@ type LayerItem = {
 const getBoundTextId = (element: ExcalidrawElement): string | null =>
   element.boundElements?.find((el) => el.type === "text")?.id ?? null;
 
+const getElementText = (element: ExcalidrawElement): string => {
+  const text = (element as ExcalidrawElement & { text?: string }).text;
+  return text?.trim() ?? "";
+};
+
 const getElementLabel = (element: ExcalidrawElement): string => {
-  if (isBoundToContainer(element)) {
-    return (element as ExcalidrawElement & { text?: string }).text ?? "";
-  }
-  if (element.type === "text") {
-    const text = (element as ExcalidrawElement & { text?: string }).text;
-    return text?.trim() ? text.trim() : translate("toolBar.text");
-  }
+  // Always show the shape/tool type as the primary label; the element's text
+  // (or its bound label) is displayed beside it in a smaller font.
   return translate(`toolBar.${element.type}`);
+};
+
+const getLayerText = (
+  element: ExcalidrawElement,
+  elements: readonly ExcalidrawElement[],
+  boundTextId: string | null,
+): string => {
+  if (element.type === "text") {
+    return getElementText(element);
+  }
+  if (boundTextId) {
+    const boundText = elements.find((el) => el.id === boundTextId);
+    return boundText ? getElementText(boundText) : "";
+  }
+  return "";
 };
 
 /** Rebuild the scene element array from an ordered list of top-level elements,
@@ -89,6 +110,7 @@ export const LayersPanel = () => {
   }));
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
+  const rowRefs = useRef(new Map<string, HTMLDivElement>());
 
   // Subscribe to scene + selection changes. Rows are top-level elements in
   // reverse order, so the topmost layer (last in scene array) renders first.
@@ -119,6 +141,28 @@ export const LayersPanel = () => {
     [elements],
   );
 
+  // Selecting a bound label on canvas should highlight its container's row.
+  const effectiveSelectedIds = useMemo(() => {
+    const next = { ...selectedIds };
+    for (const item of items) {
+      if (item.boundTextId && selectedIds[item.boundTextId]) {
+        next[item.element.id] = true;
+      }
+    }
+    return next;
+  }, [items, selectedIds]);
+
+  // When the layers panel is active and an element is selected on canvas,
+  // bring the corresponding row into view.
+  useEffect(() => {
+    const id = Object.keys(effectiveSelectedIds).find(
+      (key) => effectiveSelectedIds[key],
+    );
+    if (id) {
+      rowRefs.current.get(id)?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [effectiveSelectedIds]);
+
   // Move a row from display index `from` to `to` (both top-first) and write the
   // reordered scene back. updateScene -> replaceAllElements -> syncInvalidIndices
   // recomputes fractional indices from the new array order.
@@ -144,11 +188,18 @@ export const LayersPanel = () => {
 
   const applyZorderAction = useCallback(
     (kind: "front" | "forward" | "backward" | "back") => {
-      if (!api || !Object.keys(selectedIds).some((id) => selectedIds[id])) {
+      if (
+        !api ||
+        !Object.keys(effectiveSelectedIds).some(
+          (id) => effectiveSelectedIds[id],
+        )
+      ) {
         return;
       }
       const selectedIdSet = new Set(
-        Object.keys(selectedIds).filter((id) => selectedIds[id]),
+        Object.keys(effectiveSelectedIds).filter(
+          (id) => effectiveSelectedIds[id],
+        ),
       );
       const topLevel = elements.filter((el) => !isBoundToContainer(el));
 
@@ -198,11 +249,12 @@ export const LayersPanel = () => {
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       });
     },
-    [api, elements, selectedIds],
+    [api, elements, effectiveSelectedIds],
   );
 
   const handleSelect = useCallback(
-    (element: ExcalidrawElement, event: React.MouseEvent) => {
+    (item: LayerItem, event: React.MouseEvent) => {
+      const element = item.element;
       const id = element.id;
       const additive = event.ctrlKey || event.metaKey || event.shiftKey;
       let next: Record<string, true>;
@@ -217,8 +269,25 @@ export const LayersPanel = () => {
         }
       }
       setAppState({ selectedElementIds: next });
+
+      // Center the viewport on the element (and its bound label, if any)
+      // without changing zoom.
+      if (api && (!additive || next[id])) {
+        const targets = [element];
+        if (item.boundTextId) {
+          const boundText = elements.find((el) => el.id === item.boundTextId);
+          if (boundText) {
+            targets.push(boundText);
+          }
+        }
+        api.setViewport({
+          target: targets,
+          fit: "none",
+          animation: false,
+        });
+      }
     },
-    [selectedIds, setAppState],
+    [api, elements, selectedIds, setAppState],
   );
 
   return (
@@ -263,12 +332,20 @@ export const LayersPanel = () => {
           <div className="layers-panel__empty">{translate("layers.empty")}</div>
         )}
         {items.map((item, index) => {
-          const isSelected = !!selectedIds[item.element.id];
+          const isSelected = !!effectiveSelectedIds[item.element.id];
           const isDragging = dragIndex === index;
           const isOver = overIndex === index && dragIndex !== index;
+          const text = getLayerText(item.element, elements, item.boundTextId);
           return (
             <div
               key={item.element.id}
+              ref={(node) => {
+                if (node) {
+                  rowRefs.current.set(item.element.id, node);
+                } else {
+                  rowRefs.current.delete(item.element.id);
+                }
+              }}
               role="listitem"
               className={[
                 "layer-row",
@@ -313,13 +390,20 @@ export const LayersPanel = () => {
                 setDragIndex(null);
                 setOverIndex(null);
               }}
-              onClick={(event) => handleSelect(item.element, event)}
+              onClick={(event) => handleSelect(item, event)}
             >
               <span className="layer-row__icon" aria-hidden="true">
                 {LayersIcon}
               </span>
               <span className="layer-row__label">
-                {getElementLabel(item.element)}
+                <span className="layer-row__type">
+                  {getElementLabel(item.element)}
+                </span>
+                {text && (
+                  <span className="layer-row__text" title={text}>
+                    {text}
+                  </span>
+                )}
               </span>
               {item.element.locked && (
                 <span

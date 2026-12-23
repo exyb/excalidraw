@@ -238,6 +238,26 @@
       "heading": "Library matches",
       "noResults": "No matching items found...",
       "clearSearch": "Clear search"
+    },
+    "category": {
+      "all": "All",
+      "uncategorized": "Uncategorized",
+      "create": "New category",
+      "createTitle": "Create category",
+      "rename": "Rename category",
+      "renameTitle": "Rename category",
+      "save": "Save",
+      "selectLabel": "Import to category",
+      "namePlaceholder": "Category name",
+      "createNew": "+ New category...",
+      "import": "Import",
+      "importTitle": "Choose a category for the imported items",
+      "selectAll": "Select all",
+      "deselectAll": "Deselect all",
+      "deleteSelected": "Delete selected items",
+      "deleteCategory": "Delete category",
+      "confirmDeleteCategory": "Delete category \"{{category}}\" and all items in it?",
+      "empty": "No items in this category yet."
     }
   },
   "search": {

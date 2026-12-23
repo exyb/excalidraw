@@ -541,6 +541,8 @@ export type LibraryItem = {
   /** timestamp in epoch (ms) */
   created: number;
   name?: string;
+  /** user-defined category name; empty or undefined means uncategorized */
+  category?: string;
   error?: string;
 };
 export type LibraryItems = readonly LibraryItem[];

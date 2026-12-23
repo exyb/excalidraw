@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { memo, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 
 import { useLibraryItemSvg } from "../hooks/useLibraryItemSvg";
 
@@ -25,6 +25,9 @@ export const LibraryUnit = memo(
     onToggle,
     onDrag,
     svgCache,
+    onHoverStart,
+    onHoverMove,
+    onHoverEnd,
   }: {
     id: LibraryItem["id"] | /** for pending item */ null;
     name?: LibraryItem["name"];
@@ -37,13 +40,32 @@ export const LibraryUnit = memo(
     onToggle: (id: string, event: React.MouseEvent) => void;
     onDrag: (id: string, event: React.DragEvent) => void;
     svgCache: SvgCache;
+    onHoverStart?: (info: {
+      svg: SVGSVGElement | undefined;
+      name?: string;
+      x: number;
+      y: number;
+    }) => void;
+    onHoverMove?: (x: number, y: number) => void;
+    onHoverEnd?: () => void;
   }) => {
     const ref = useRef<HTMLDivElement | null>(null);
     const svg = useLibraryItemSvg(id, elements, svgCache, ref);
 
     const [isHovered, setIsHovered] = useState(false);
+    const lastMousePos = useRef<{ x: number; y: number } | null>(null);
     const isMobile = useEditorInterface().formFactor === "phone";
     const hasName = !!name?.trim();
+
+    useEffect(() => {
+      if (isHovered && svg && lastMousePos.current) {
+        onHoverStart?.({
+          svg,
+          name,
+          ...lastMousePos.current,
+        });
+      }
+    }, [isHovered, svg, name, onHoverStart]);
 
     const adder = isPending && (
       <div className="library-unit__adder">{PlusIcon}</div>
@@ -58,8 +80,33 @@ export const LibraryUnit = memo(
           "library-unit--skeleton": !svg,
           "library-unit--named": showName,
         })}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
+        onMouseEnter={(event) => {
+          setIsHovered(true);
+          lastMousePos.current = {
+            x: event.clientX,
+            y: event.clientY,
+          };
+          onHoverStart?.({
+            svg,
+            name,
+            x: event.clientX,
+            y: event.clientY,
+          });
+        }}
+        onMouseMove={(event) => {
+          if (isHovered) {
+            lastMousePos.current = {
+              x: event.clientX,
+              y: event.clientY,
+            };
+            onHoverMove?.(event.clientX, event.clientY);
+          }
+        }}
+        onMouseLeave={() => {
+          setIsHovered(false);
+          lastMousePos.current = null;
+          onHoverEnd?.();
+        }}
         // pointer (not mouse) events so that touch taps don't leave the
         // tooltip behind (pointerdown right after pointerenter cancels it)
         onPointerEnter={
@@ -106,6 +153,8 @@ export const LibraryUnit = memo(
               return;
             }
             setIsHovered(false);
+            lastMousePos.current = null;
+            onHoverEnd?.();
             onDrag(id, event);
           }}
         >

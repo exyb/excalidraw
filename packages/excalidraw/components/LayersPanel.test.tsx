@@ -173,6 +173,96 @@ describe("LayersPanel", () => {
     });
   });
 
+  it("shows element text beside the shape type in a smaller label", async () => {
+    await render(<TestApp />);
+    const rect = API.createElement({ type: "rectangle", x: 0, y: 0 });
+    const text = API.createElement({
+      type: "text",
+      x: 5,
+      y: 5,
+      text: "Hello layer",
+      containerId: rect.id,
+    });
+    const boundContainer = {
+      ...rect,
+      boundElements: [{ id: text.id, type: "text" }],
+    } as ExcalidrawElement;
+    const standaloneText = API.createElement({
+      type: "text",
+      x: 300,
+      y: 0,
+      text: "Plain note",
+    });
+    setElements([boundContainer, text, standaloneText]);
+
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    // topmost-first: standaloneText, then boundContainer
+    expect(rows()[0].querySelector(".layer-row__type")?.textContent).toBe(
+      "Text",
+    );
+    expect(rows()[0].querySelector(".layer-row__text")?.textContent).toBe(
+      "Plain note",
+    );
+    expect(rows()[1].querySelector(".layer-row__type")?.textContent).toBe(
+      "Rectangle",
+    );
+    expect(rows()[1].querySelector(".layer-row__text")?.textContent).toBe(
+      "Hello layer",
+    );
+  });
+
+  it("centers the viewport on the element when its layer row is clicked", async () => {
+    await render(<TestApp />);
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 1000,
+      y: 2000,
+      width: 100,
+      height: 100,
+    });
+    setElements([rect]);
+
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    fireEvent.click(rows()[0]);
+
+    await waitFor(() => {
+      const { scrollX, scrollY, width, height, zoom } = api!.getAppState();
+      expect(Math.abs((1050 + scrollX) * zoom.value - width / 2)).toBeLessThan(
+        120,
+      );
+      expect(Math.abs((2050 + scrollY) * zoom.value - height / 2)).toBeLessThan(
+        120,
+      );
+    });
+  });
+
+  it("highlights the container row when its bound text is selected on canvas", async () => {
+    await render(<TestApp />);
+    const rect = API.createElement({ type: "rectangle", x: 0, y: 0 });
+    const text = API.createElement({
+      type: "text",
+      x: 5,
+      y: 5,
+      text: "label",
+      containerId: rect.id,
+    });
+    const boundContainer = {
+      ...rect,
+      boundElements: [{ id: text.id, type: "text" }],
+    } as ExcalidrawElement;
+    setElements([boundContainer, text]);
+
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    act(() => {
+      api!.updateScene({
+        appState: { selectedElementIds: { [text.id]: true } },
+      });
+    });
+    await waitFor(() => {
+      expect(rows()[0]).toHaveClass("layer-row--selected");
+    });
+  });
+
   it("brings a selected element to front via toolbar", async () => {
     await render(<TestApp />);
     const first = API.createElement({ type: "rectangle", x: 0, y: 0 });

@@ -14,6 +14,11 @@ import type {
 import { parseLibraryJSON } from "../data/blob";
 import { serializeLibraryAsJSON } from "../data/json";
 import { distributeLibraryItemsOnSquareGrid } from "../data/library";
+import {
+  activeLibraryCategoryAtom,
+  libraryCategoriesAtom,
+} from "../data/libraryCategories";
+import { editorJotaiStore } from "../editor-jotai";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -23,6 +28,12 @@ import { fireEvent, render, waitFor } from "./test-utils";
 import type { LibraryItem, LibraryItems } from "../types";
 
 const { h } = window;
+
+beforeEach(() => {
+  editorJotaiStore.set(activeLibraryCategoryAtom, null);
+  editorJotaiStore.set(libraryCategoriesAtom, []);
+  window.localStorage.removeItem("excalidraw-library-categories");
+});
 
 const libraryJSONPromise = API.readFile(
   "./fixtures/fixture_library.excalidrawlib",
@@ -262,14 +273,45 @@ describe("library menu", () => {
 
     const libraryItems = parseLibraryJSON(await libraryJSONPromise);
 
+    // Importing now prompts for the target category before adding items.
+    await waitFor(() => {
+      expect(
+        document.querySelector(".library-category-dialog__select"),
+      ).not.toBeNull();
+    });
+    fireEvent.change(
+      document.querySelector(".library-category-dialog__select")!,
+      { target: { value: "__new__" } },
+    );
+    const categoryInput = await waitFor(() => {
+      const input = document.querySelector<HTMLInputElement>(
+        ".library-category-dialog input",
+      );
+      expect(input).not.toBeNull();
+      return input!;
+    });
+    fireEvent.change(categoryInput, { target: { value: "Imported" } });
+    fireEvent.click(
+      document.querySelector(".library-category-dialog__btn--primary")!,
+    );
+
     await waitFor(async () => {
       const latestLibrary = await h.app.library.getLatestLibrary();
       expect(latestLibrary.length).toBeGreaterThan(0);
       expect(latestLibrary.length).toBe(libraryItems.length);
+      expect(latestLibrary.every((item) => item.category === "Imported")).toBe(
+        true,
+      );
       const { versionNonce, ...strippedElement } = libraryItems[0]?.elements[0]; // stripped due to mutations
       expect(latestLibrary[0].elements).toEqual([
         expect.objectContaining(strippedElement),
       ]);
+    });
+    // the imported category is now the active tab
+    await waitFor(() => {
+      expect(
+        container.querySelector(".library-category-tab--active")?.textContent,
+      ).toBe("Imported");
     });
   });
 });

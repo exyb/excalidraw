@@ -290,12 +290,15 @@ class Library {
     merge = false,
     openLibraryMenu = false,
     defaultStatus = "unpublished",
+    category,
   }: {
     libraryItems: LibraryItemsSource;
     merge?: boolean;
     prompt?: boolean;
     openLibraryMenu?: boolean;
     defaultStatus?: "unpublished" | "published";
+    /** assign all imported items to this category (empty = uncategorized) */
+    category?: string;
   }): Promise<LibraryItems> => {
     if (openLibraryMenu) {
       this.app.setState({
@@ -317,6 +320,13 @@ class Library {
             nextItems = await loadLibraryFromBlob(source, defaultStatus);
           } else {
             nextItems = restoreLibraryItems(source, defaultStatus);
+          }
+          if (category !== undefined) {
+            const normalized = category.trim();
+            nextItems = nextItems.map((item) => ({
+              ...item,
+              category: normalized || undefined,
+            }));
           }
           if (
             !prompt ||
@@ -592,7 +602,9 @@ let lastSavedLibraryItemsHash = 0;
 let librarySaveCounter = 0;
 
 const getLibraryItemHash = (item: LibraryItem) => {
-  return `${item.id}:${item.name || ""}:${hashElementsVersion(item.elements)}`;
+  return `${item.id}:${item.name || ""}:${
+    item.category || ""
+  }:${hashElementsVersion(item.elements)}`;
 };
 
 export const getLibraryItemsHash = (items: LibraryItems) => {

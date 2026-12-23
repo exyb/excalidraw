@@ -1,0 +1,75 @@
+@use "../css/variables.module" as *;
+
+.excalidraw {
+  .library-category-dialog {
+    .Dialog__content {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    &__body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    &__label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--color-text);
+    }
+
+    &__select {
+      width: 100%;
+      box-sizing: border-box;
+      height: var(--lg-button-size);
+      padding: 0 0.75rem;
+      border: 1px solid var(--color-surface-low);
+      border-radius: var(--border-radius-md);
+      background-color: var(--color-surface-lowest);
+      color: var(--color-text);
+      font-family: var(--font-ui);
+      font-size: 0.875rem;
+      cursor: pointer;
+    }
+
+    &__actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+    }
+
+    &__btn {
+      height: var(--default-button-size);
+      padding: 0 1rem;
+      border: 1px solid var(--color-surface-low);
+      border-radius: var(--border-radius-md);
+      background: transparent;
+      color: var(--color-text);
+      font-family: var(--font-ui);
+      font-size: 0.875rem;
+      cursor: pointer;
+
+      &:hover:not(:disabled) {
+        background: var(--button-hover-bg, var(--island-bg-color));
+      }
+
+      &--primary {
+        background: var(--color-primary);
+        border-color: var(--color-primary);
+        color: var(--color-primary-light);
+
+        &:hover:not(:disabled) {
+          background: var(--color-brand-hover);
+        }
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+    }
+  }
+}

@@ -7,6 +7,11 @@ import { useUIAppState } from "../context/ui-appState";
 import { fileOpen } from "../data/filesystem";
 import { saveLibraryAsJSON } from "../data/json";
 import { libraryItemsAtom } from "../data/library";
+import {
+  activeLibraryCategoryAtom,
+  UNCATEGORIZED,
+  useLibraryCategories,
+} from "../data/libraryCategories";
 import { useAtom } from "../editor-jotai";
 import { useLibraryCache } from "../hooks/useLibraryItemSvg";
 import { t } from "../i18n";
@@ -14,6 +19,7 @@ import { t } from "../i18n";
 import { useApp, useExcalidrawSetAppState } from "./App.context";
 import ConfirmDialog from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
+import { LibraryCategoryDialog } from "./LibraryCategoryDialog";
 import { isLibraryMenuOpenAtom } from "./libraryMenuAtoms";
 import PublishLibrary from "./PublishLibrary";
 import { IconButton } from "./IconButton";
@@ -23,7 +29,9 @@ import {
   DotsIcon,
   ExportIcon,
   LoadIcon,
+  PlusIcon,
   publishIcon,
+  SelectionIcon,
   TrashIcon,
 } from "./icons";
 
@@ -42,6 +50,10 @@ export const LibraryDropdownMenuButton: React.FC<{
   onRemoveFromLibrary: () => void;
   resetLibrary: () => void;
   onSelectItems: (items: LibraryItem["id"][]) => void;
+  onSelectAll: () => void;
+  onCreateCategory: () => void;
+  activeCategory: string | null;
+  onDeleteCategory?: () => void;
   appState: UIAppState;
   className?: string;
 }> = ({
@@ -51,10 +63,16 @@ export const LibraryDropdownMenuButton: React.FC<{
   onRemoveFromLibrary,
   resetLibrary,
   onSelectItems,
+  onSelectAll,
+  onCreateCategory,
+  activeCategory,
+  onDeleteCategory,
   appState,
   className,
 }) => {
   const [libraryItemsData] = useAtom(libraryItemsAtom);
+  const { categories, updateCategories } = useLibraryCategories();
+  const [, setActiveCategory] = useAtom(activeLibraryCategoryAtom);
   const [isLibraryMenuOpen, setIsLibraryMenuOpen] = useAtom(
     isLibraryMenuOpenAtom,
   );
@@ -155,25 +173,46 @@ export const LibraryDropdownMenuButton: React.FC<{
     library.setLibrary(nextLibItems);
   };
 
+  const [pendingImportBlob, setPendingImportBlob] = useState<Blob | null>(null);
+
   const onLibraryImport = async () => {
     try {
-      await library.updateLibrary({
-        libraryItems: fileOpen({
-          description: "Excalidraw library files",
-          // ToDo: Be over-permissive until https://bugs.webkit.org/show_bug.cgi?id=34442
-          // gets resolved. Else, iOS users cannot open `.excalidraw` files.
-          /*
-            extensions: [".json", ".excalidrawlib"],
-            */
-        }),
-        merge: true,
-        openLibraryMenu: true,
+      const blob = await fileOpen({
+        description: "Excalidraw library files",
+        // ToDo: Be over-permissive until https://bugs.webkit.org/show_bug.cgi?id=34442
+        // gets resolved. Else, iOS users cannot open `.excalidraw` files.
+        /*
+          extensions: [".json", ".excalidrawlib"],
+          */
       });
+      setPendingImportBlob(blob);
     } catch (error: any) {
       if (error?.name === "AbortError") {
         console.warn(error);
         return;
       }
+      setAppState({ errorMessage: t("errors.importLibraryError") });
+    }
+  };
+
+  const confirmLibraryImport = async (category: string) => {
+    const blob = pendingImportBlob;
+    setPendingImportBlob(null);
+    if (!blob) {
+      return;
+    }
+    try {
+      await library.updateLibrary({
+        libraryItems: blob,
+        merge: true,
+        openLibraryMenu: true,
+        category,
+      });
+      if (category) {
+        updateCategories([...categories, category]);
+      }
+      setActiveCategory(category || UNCATEGORIZED);
+    } catch (error: any) {
       setAppState({ errorMessage: t("errors.importLibraryError") });
     }
   };
@@ -211,6 +250,24 @@ export const LibraryDropdownMenuButton: React.FC<{
               {t("buttons.load")}
             </DropdownMenu.Item>
           )}
+          {!itemsSelected && (
+            <DropdownMenu.Item
+              onSelect={onCreateCategory}
+              icon={PlusIcon}
+              data-testid="lib-dropdown--new-category"
+            >
+              {t("library.category.create")}
+            </DropdownMenu.Item>
+          )}
+          {!!items.length && !itemsSelected && (
+            <DropdownMenu.Item
+              onSelect={onSelectAll}
+              icon={SelectionIcon}
+              data-testid="lib-dropdown--select-all"
+            >
+              {t("library.category.selectAll")}
+            </DropdownMenu.Item>
+          )}
           {!!items.length && (
             <DropdownMenu.Item
               onSelect={onLibraryExport}
@@ -237,6 +294,15 @@ export const LibraryDropdownMenuButton: React.FC<{
               {resetLabel}
             </DropdownMenu.Item>
           )}
+          {!!activeCategory && !itemsSelected && onDeleteCategory && (
+            <DropdownMenu.Item
+              onSelect={onDeleteCategory}
+              icon={TrashIcon}
+              data-testid="lib-dropdown--delete-category"
+            >
+              {t("library.category.deleteCategory")}
+            </DropdownMenu.Item>
+          )}
         </DropdownMenu.Content>
       </DropdownMenu>
     );
@@ -249,6 +315,23 @@ export const LibraryDropdownMenuButton: React.FC<{
         <div className="library-actions-counter">{selectedItems.length}</div>
       )}
       {showRemoveLibAlert && renderRemoveLibAlert()}
+      {pendingImportBlob && (
+        <LibraryCategoryDialog
+          title={t("library.category.importTitle")}
+          categories={libraryItemsData.libraryItems.reduce<string[]>(
+            (acc, item) => {
+              if (item.category && !acc.includes(item.category)) {
+                acc.push(item.category);
+              }
+              return acc;
+            },
+            [...categories],
+          )}
+          confirmLabel={t("library.category.import")}
+          onConfirm={confirmLibraryImport}
+          onClose={() => setPendingImportBlob(null)}
+        />
+      )}
       {showPublishLibraryDialog && (
         <PublishLibrary
           onClose={() => setShowPublishLibraryDialog(false)}
@@ -277,10 +360,18 @@ export const LibraryDropdownMenuButton: React.FC<{
 export const LibraryDropdownMenu = ({
   selectedItems,
   onSelectItems,
+  onSelectAll,
+  onCreateCategory,
+  activeCategory,
+  onDeleteCategory,
   className,
 }: {
   selectedItems: LibraryItem["id"][];
   onSelectItems: (id: LibraryItem["id"][]) => void;
+  onSelectAll: () => void;
+  onCreateCategory: () => void;
+  activeCategory: string | null;
+  onDeleteCategory?: () => void;
   className?: string;
 }) => {
   const { library } = useApp();
@@ -314,6 +405,10 @@ export const LibraryDropdownMenu = ({
       setAppState={setAppState}
       selectedItems={selectedItems}
       onSelectItems={onSelectItems}
+      onSelectAll={onSelectAll}
+      onCreateCategory={onCreateCategory}
+      activeCategory={activeCategory}
+      onDeleteCategory={onDeleteCategory}
       library={library}
       onRemoveFromLibrary={() =>
         removeFromLibrary(libraryItemsData.libraryItems)
