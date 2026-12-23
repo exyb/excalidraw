@@ -110,6 +110,7 @@ export const LayersPanel = () => {
   }));
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef(new Map<string, HTMLDivElement>());
 
   // Subscribe to scene + selection changes. Rows are top-level elements in
@@ -153,13 +154,24 @@ export const LayersPanel = () => {
   }, [items, selectedIds]);
 
   // When the layers panel is active and an element is selected on canvas,
-  // bring the corresponding row into view.
+  // bring the corresponding row into view. Only scroll the list container
+  // itself: `scrollIntoView` walks *all* scrollable ancestors (including the
+  // `overflow: hidden` sidebar) and can displace the header and toolbar.
   useEffect(() => {
+    const list = listRef.current;
     const id = Object.keys(effectiveSelectedIds).find(
       (key) => effectiveSelectedIds[key],
     );
-    if (id) {
-      rowRefs.current.get(id)?.scrollIntoView?.({ block: "nearest" });
+    const row = id ? rowRefs.current.get(id) : null;
+    if (!list || !row) {
+      return;
+    }
+    const listRect = list.getBoundingClientRect();
+    const rowRect = row.getBoundingClientRect();
+    if (rowRect.top < listRect.top) {
+      list.scrollTop -= listRect.top - rowRect.top;
+    } else if (rowRect.bottom > listRect.bottom) {
+      list.scrollTop += rowRect.bottom - listRect.bottom;
     }
   }, [effectiveSelectedIds]);
 
@@ -327,7 +339,7 @@ export const LayersPanel = () => {
         </button>
       </div>
       <p className="layers-panel__hint">{translate("layers.hint")}</p>
-      <div className="layers-panel__list" role="list">
+      <div className="layers-panel__list" role="list" ref={listRef}>
         {items.length === 0 && (
           <div className="layers-panel__empty">{translate("layers.empty")}</div>
         )}
