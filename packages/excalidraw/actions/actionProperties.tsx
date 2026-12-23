@@ -2419,19 +2419,26 @@ export const actionChangeArrowType = register<keyof typeof ARROW_TYPE>({
         -1,
         elementsMap,
       );
+      const isNewElbow = value === ARROW_TYPE.elbow;
+      // Switching a curved arrow (rounded or bezier) to a straight one should
+      // produce a straight segment between its endpoints, not keep the
+      // intermediate points the curve happened to pass through.
+      const wasCurved = !!el.roundness || !!el.bezierControls;
+      const shouldCollapsePoints =
+        isNewElbow || el.elbowed || (value === ARROW_TYPE.sharp && wasCurved);
       let newElement = newElementWith(el, {
-        x: value === ARROW_TYPE.elbow ? startPoint[0] : el.x,
-        y: value === ARROW_TYPE.elbow ? startPoint[1] : el.y,
+        x: isNewElbow ? startPoint[0] : el.x,
+        y: isNewElbow ? startPoint[1] : el.y,
         roundness:
           value === ARROW_TYPE.round
             ? {
                 type: ROUNDNESS.PROPORTIONAL_RADIUS,
               }
             : null,
-        elbowed: value === ARROW_TYPE.elbow,
-        angle: value === ARROW_TYPE.elbow ? (0 as Radians) : el.angle,
-        points:
-          value === ARROW_TYPE.elbow || el.elbowed
+        elbowed: isNewElbow,
+        angle: isNewElbow ? (0 as Radians) : el.angle,
+        points: shouldCollapsePoints
+          ? isNewElbow
             ? [
                 LinearElementEditor.pointFromAbsoluteCoords(
                   {
@@ -2454,7 +2461,11 @@ export const actionChangeArrowType = register<keyof typeof ARROW_TYPE>({
                   elementsMap,
                 ),
               ]
-            : el.points,
+            : [el.points[0], el.points[el.points.length - 1]]
+          : el.points,
+        ...(el.bezierControls && value !== ARROW_TYPE.round
+          ? { bezierControls: null }
+          : {}),
       });
 
       if (isElbowArrow(newElement)) {
