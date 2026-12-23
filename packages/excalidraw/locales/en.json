@@ -50,6 +50,7 @@
     "sharp": "Sharp",
     "round": "Round",
     "arrowheads": "Arrowheads",
+    "alignArrowsToShapeCenters": "Align arrows to shape centers",
     "arrowhead_none": "None",
     "arrowhead_arrow": "Arrow",
     "arrowhead_bar": "Bar",

@@ -232,6 +232,28 @@ body.excalidraw-cursor-resize * {
       padding: 0;
       border: none;
     }
+
+    .align-arrows-button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0.4rem 0.5rem;
+      border: 1px solid var(--color-surface-low);
+      border-radius: var(--border-radius-md);
+      background: transparent;
+      color: var(--text-primary-color);
+      font-family: var(--font-ui);
+      font-size: 0.75rem;
+      cursor: pointer;
+
+      &:hover:not(:disabled) {
+        background: var(--button-hover-bg, var(--island-bg-color));
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+    }
   }
 
   .divider {

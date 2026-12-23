@@ -62,6 +62,8 @@ export {
   actionAlignHorizontallyCentered,
 } from "./actionAlign";
 
+export { actionAlignArrowsToShapeCenters } from "./actionAlignArrows";
+
 export {
   distributeHorizontally,
   distributeVertically,

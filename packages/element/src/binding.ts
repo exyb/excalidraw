@@ -3672,3 +3672,44 @@ export const bindBindingElementToFixedPoint = (
     scene,
   );
 };
+
+/**
+ * Snaps a binding's fixed-point ratio to the midpoint of the edge the binding
+ * is currently attached to. Returns `null` if the target is no longer bindable.
+ *
+ * `normalizeFixedPoint` nudges an exact `0.5` to `0.5001` to avoid arrowheading
+ * flips due to floating point imprecision, so the returned ratios are already
+ * safe to pass to `bindBindingElementToFixedPoint`.
+ */
+export const getCenteredFixedPointForBinding = (
+  binding: FixedPointBinding,
+  elementsMap: ElementsMap,
+): FixedPoint | null => {
+  const bindableElement = elementsMap.get(binding.elementId);
+  if (
+    !bindableElement ||
+    bindableElement.isDeleted ||
+    !isBindableElement(bindableElement)
+  ) {
+    return null;
+  }
+
+  const [fx, fy] = normalizeFixedPoint(binding.fixedPoint);
+
+  // For diamonds, edges are diagonal and their midpoints sit at the quadrant
+  // centers (0.25 / 0.75), while (0.5, 0) etc. are vertices.
+  if (getShapeType(bindableElement) === "diamond") {
+    return [fx >= 0.5 ? 0.75 : 0.25, fy >= 0.5 ? 0.75 : 0.25];
+  }
+
+  // For rectangles/ellipses/etc., pick the closest of the four edges by
+  // distance from the fixed point to each edge, and return that edge's center.
+  const distances: Array<[number, FixedPoint]> = [
+    [Math.abs(fy - 0), [0.5, 0]], // top
+    [Math.abs(fy - 1), [0.5, 1]], // bottom
+    [Math.abs(fx - 0), [0, 0.5]], // left
+    [Math.abs(fx - 1), [1, 0.5]], // right
+  ];
+  distances.sort((a, b) => a[0] - b[0]);
+  return normalizeFixedPoint(distances[0][1]);
+};

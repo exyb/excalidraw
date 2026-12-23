@@ -118,6 +118,7 @@ export type ActionName =
   | "alignRight"
   | "alignVerticallyCentered"
   | "alignHorizontallyCentered"
+  | "alignArrowsToShapeCenters"
   | "distributeHorizontally"
   | "distributeVertically"
   | "flipHorizontal"

@@ -200,6 +200,7 @@ export const SelectedShapeActions = ({
 
       {predicates.verticalAlign && renderAction("changeVerticalAlign")}
       {predicates.arrowheads && <>{renderAction("changeArrowhead")}</>}
+      {renderAction("alignArrowsToShapeCenters")}
 
       {predicates.opacity && renderAction("changeOpacity")}
 

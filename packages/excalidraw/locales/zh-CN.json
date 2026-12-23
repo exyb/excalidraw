@@ -48,6 +48,7 @@
     "sharp": "尖锐",
     "round": "圆润",
     "arrowheads": "端点",
+    "alignArrowsToShapeCenters": "箭头对齐到边中心",
     "arrowhead_none": "无",
     "arrowhead_arrow": "箭头",
     "arrowhead_bar": "条状",
