@@ -38,7 +38,6 @@ import {
   pointInsideBounds,
 } from "./bounds";
 import {
-  hasBoundTextElement,
   isBindableElement,
   isBoundToContainer,
   isFrameLikeElement,
@@ -88,9 +87,12 @@ export const shouldTestInside = (element: ExcalidrawElement) => {
     return false;
   }
 
+  // Bound text is hit-tested separately via `hitElementBoundText`, so a
+  // transparent container with a label must not swallow clicks on shapes
+  // nested inside it (its remaining interior is still reachable through the
+  // transparent-interior hit test).
   const isDraggableFromInside =
     (hasBackground(element.type) && !isTransparent(element.backgroundColor)) ||
-    hasBoundTextElement(element) ||
     isIframeLikeElement(element) ||
     isTextElement(element);
 

@@ -469,7 +469,7 @@ export class AppText {
       return selectedElement;
     }
 
-    if (!container) {
+    if (!container || selectedElement.id !== container.id) {
       return null;
     }
 

@@ -2179,3 +2179,82 @@ describe("selecting transparent shapes by clicking their interior", () => {
     assertSelectedElements();
   });
 });
+
+describe("nested shapes inside a container with bound text", () => {
+  const setup = async () => {
+    await render(<Excalidraw />);
+    const outer = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 200,
+      backgroundColor: "transparent",
+    });
+    const outerText = API.createElement({
+      type: "text",
+      text: "label",
+      x: 75,
+      y: 10,
+      width: 50,
+      height: 20,
+      containerId: outer.id,
+    });
+    const inner = API.createElement({
+      type: "rectangle",
+      x: 50,
+      y: 50,
+      width: 100,
+      height: 100,
+      backgroundColor: "transparent",
+    });
+    act(() => {
+      API.setElements([outer, outerText, inner]);
+      API.updateElement(outer, {
+        boundElements: [{ type: "text", id: outerText.id }],
+      });
+    });
+    return { outer, outerText, inner };
+  };
+
+  it("selects the inner shape by clicking its interior", async () => {
+    const { inner } = await setup();
+
+    mouse.clickAt(100, 100);
+
+    assertSelectedElements([inner.id]);
+  });
+
+  it("selects the inner shape when the outer container is selected", async () => {
+    const { outer, inner } = await setup();
+    act(() => {
+      API.setSelectedElements([outer]);
+    });
+
+    mouse.clickAt(100, 100);
+
+    assertSelectedElements([inner.id]);
+  });
+
+  it("still selects the outer container from its empty interior and its label", async () => {
+    const { outer } = await setup();
+
+    mouse.clickAt(20, 100);
+    assertSelectedElements([outer.id]);
+
+    // clicking the bound label of the selected container edits its text
+    mouse.clickAt(100, 15);
+    expect(h.state.editingTextElement?.containerId).toBe(outer.id);
+  });
+
+  it("double-clicking the inner shape does not edit the outer container's text", async () => {
+    const { outer, inner } = await setup();
+    act(() => {
+      API.setSelectedElements([outer]);
+    });
+
+    mouse.doubleClickAt(100, 100);
+
+    expect(h.state.editingTextElement?.containerId ?? null).not.toBe(outer.id);
+  });
+});

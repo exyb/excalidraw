@@ -5978,18 +5978,25 @@ class App extends React.Component<AppProps, AppState> {
 
       // If we're hitting element with highest z-index only on its bounding box
       // while also hitting other element figure, the latter should be considered.
+      // Bound text counts as part of its container, just as in `hitElement`.
+      const elementsMap = this.scene.getNonDeletedElementsMap();
       return hitElementItself({
         point: pointFrom(x, y),
         element: elementWithHighestZIndex,
         // when overlapping, we would like to be more precise
         // this also avoids the need to update past tests
         threshold: this.getElementHitThreshold(elementWithHighestZIndex) / 2,
-        elementsMap: this.scene.getNonDeletedElementsMap(),
+        elementsMap,
         overrideShouldTestInside: opts?.includeInterior ?? false,
         frameNameBound: isFrameLikeElement(elementWithHighestZIndex)
           ? this.frameNameBoundsCache.get(elementWithHighestZIndex)
           : null,
-      })
+      }) ||
+        hitElementBoundText(
+          pointFrom(x, y),
+          elementWithHighestZIndex,
+          elementsMap,
+        )
         ? elementWithHighestZIndex
         : allHitElements[allHitElements.length - 2];
     }
@@ -6374,16 +6381,40 @@ class App extends React.Component<AppProps, AppState> {
       // shouldn't edit/create text when inside line editor (often false positive)
 
       if (!this.state.selectedLinearElement?.isEditing) {
+        const elementsMap = this.scene.getNonDeletedElementsMap();
+        // a single selected element is what the double-click is about —
+        // typing into it — wherever the click lands
+        const selectedContainer =
+          selectedElements.length === 1 &&
+          isTextBindableContainer(selectedElements[0], false)
+            ? selectedElements[0]
+            : null;
+        const containerAtPosition =
+          this.text.getTextBindableContainerAtPosition(sceneX, sceneY);
+        // A shape nested inside the selected container wins when explicitly
+        // double-clicked: the user is pointing at that shape, not the outer
+        // container's label.
+        const isNestedInSelected =
+          !!selectedContainer &&
+          !!containerAtPosition &&
+          containerAtPosition.id !== selectedContainer.id &&
+          (() => {
+            const [x1, y1, x2, y2] = getElementBounds(
+              containerAtPosition,
+              elementsMap,
+            );
+            const [bx1, by1, bx2, by2] = getElementBounds(
+              selectedContainer,
+              elementsMap,
+            );
+            return x1 >= bx1 && y1 >= by1 && x2 <= bx2 && y2 <= by2;
+          })();
         const container =
           // skip binding to container on dblclick when holding ctrl
           !event[KEYS.CTRL_OR_CMD] &&
-          // a single selected element is what the double-click is about —
-          // typing into it — wherever the click lands
-          (selectedElements.length === 1
-            ? isTextBindableContainer(selectedElements[0], false)
-              ? selectedElements[0]
-              : null
-            : this.text.getTextBindableContainerAtPosition(sceneX, sceneY));
+          (isNestedInSelected
+            ? containerAtPosition
+            : selectedContainer ?? containerAtPosition);
 
         if (container) {
           if (
@@ -6397,14 +6428,11 @@ class App extends React.Component<AppProps, AppState> {
             hitElementItself({
               point: pointFrom(sceneX, sceneY),
               element: container,
-              elementsMap: this.scene.getNonDeletedElementsMap(),
+              elementsMap,
               threshold: this.getElementHitThreshold(container),
             })
           ) {
-            const midPoint = getContainerCenter(
-              container,
-              this.scene.getNonDeletedElementsMap(),
-            );
+            const midPoint = getContainerCenter(container, elementsMap);
 
             sceneX = midPoint.x;
             sceneY = midPoint.y;
