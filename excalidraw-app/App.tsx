@@ -80,6 +80,7 @@ import type {
 import type { ResolutionType } from "@excalidraw/common/utility-types";
 import type { ResolvablePromise } from "@excalidraw/common/utils";
 
+import { AutoSaveController, loadScratchAutosave } from "./autoSave";
 import CustomStats from "./CustomStats";
 import { createCloseFileAction } from "./closeFileAction";
 import { confirmMermaidLockOnClose } from "./mermaidCloseCheck";
@@ -260,6 +261,15 @@ const initializeScene = async (opts: {
 
   if (isScratchDocument) {
     clearPersistedScene();
+    // The browser store can be cleared or lost on a crash, but the desktop
+    // autosave keeps a scratch file on disk. Restore it (only when the user
+    // opted into restoring the last file) so unsaved work isn't lost.
+    if (isRestoreLastFileEnabled()) {
+      const scratchScene = await loadScratchAutosave(opts.excalidrawAPI);
+      if (scratchScene) {
+        return { scene: scratchScene, isExternalScene: false };
+      }
+    }
   }
 
   // Keep user preferences (theme, grid, tool settings, ...) but drop the
@@ -482,6 +492,23 @@ const ExcalidrawWrapper = () => {
     // initial sync (onChange may not fire until the first edit)
     sync(excalidrawAPI.getAppState());
     return excalidrawAPI.onChange((_elements, state) => sync(state));
+  }, [excalidrawAPI]);
+
+  // Autosave to disk according to the user's Preferences setting: realtime by
+  // default (writing the active file, or a scratch file before the first save),
+  // or on a configurable interval. No-ops on web where there is no disk bridge.
+  const autoSaveRef = useRef<AutoSaveController | null>(null);
+  useEffect(() => {
+    if (!excalidrawAPI) {
+      return;
+    }
+    const controller = new AutoSaveController(excalidrawAPI);
+    autoSaveRef.current = controller;
+    controller.start();
+    return () => {
+      controller.dispose();
+      autoSaveRef.current = null;
+    };
   }, [excalidrawAPI]);
 
   // initial state
@@ -767,6 +794,7 @@ const ExcalidrawWrapper = () => {
     const visibilityChange = (event: FocusEvent | Event) => {
       if (event.type === EVENT.BLUR || document.hidden) {
         LocalData.flushSave();
+        void autoSaveRef.current?.flush();
       }
       if (
         event.type === EVENT.VISIBILITY_CHANGE ||
@@ -797,6 +825,7 @@ const ExcalidrawWrapper = () => {
   useEffect(() => {
     const unloadHandler = (event: BeforeUnloadEvent) => {
       LocalData.flushSave();
+      void autoSaveRef.current?.flush();
 
       if (
         excalidrawAPI &&

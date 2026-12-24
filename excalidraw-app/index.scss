@@ -86,3 +86,25 @@
   }
 }
 
+.auto-save-interval-row {
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  cursor: default !important;
+
+  input {
+    width: 5.5rem;
+    padding: 0.25rem 0.375rem;
+    font: inherit;
+    font-size: 0.8125rem;
+    color: var(--color-on-surface);
+    background-color: var(--color-surface-mid);
+    border: 1px solid var(--color-surface-high);
+    border-radius: 4px;
+    outline: none;
+
+    &:focus {
+      border-color: var(--color-primary);
+    }
+  }
+}

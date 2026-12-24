@@ -14,6 +14,7 @@ import type { Theme } from "@excalidraw/element/types";
 import { LanguageList } from "../app-language/LanguageList";
 import { getRecentFiles } from "../recentFiles";
 
+import { AutoSaveSettingsMenu } from "./AutoSaveSettingsMenu";
 import { saveDebugState } from "./DebugCanvas";
 import { RestoreLastFileToggle } from "./RestoreLastFileToggle";
 import { ShowFullPathToggle } from "./ShowFullPathToggle";
@@ -107,6 +108,7 @@ export const AppMainMenu: React.FC<{
       <MainMenu.DefaultItems.Preferences
         additionalItems={
           <>
+            <AutoSaveSettingsMenu />
             <RestoreLastFileToggle />
             <ShowFullPathToggle onChange={props.onShowFullPathChange} />
           </>

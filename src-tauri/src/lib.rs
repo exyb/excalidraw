@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use rfd::AsyncFileDialog;
@@ -53,13 +54,53 @@ async fn pick_save_file(
     }))
 }
 
+/// Path of the scratch autosave file used for documents that haven't been
+/// saved to a user-chosen location yet. Kept in the app's data directory so
+/// every new document has a stable on-disk backup across restarts.
+#[tauri::command]
+async fn get_autosave_file_path(app: tauri::AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = app
+            .path()
+            .app_data_dir()
+            .map_err(|err| err.to_string())?
+            .join("autosave");
+        fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
+        Ok(dir
+            .join("scratch.excalidraw")
+            .to_string_lossy()
+            .into_owned())
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+static WRITE_SEQ: AtomicU64 = AtomicU64::new(0);
+
 /// Async for the same reason: the write must not block the GTK main thread.
+/// Writes through a unique sibling temp file and renames it into place so an
+/// interrupted autosave can never leave a half-written document on disk.
 #[tauri::command]
 async fn write_desktop_file(path: String, bytes: Vec<u8>) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || fs::write(path, bytes))
-        .await
-        .map_err(|err| err.to_string())?
-        .map_err(|err| err.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let target = PathBuf::from(&path);
+        if let Some(parent) = target.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent).map_err(|err| err.to_string())?;
+            }
+        }
+        let seq = WRITE_SEQ.fetch_add(1, Ordering::Relaxed);
+        let tmp = PathBuf::from(format!("{}.{}.{}.tmp", path, std::process::id(), seq));
+        let result = fs::write(&tmp, bytes)
+            .map_err(|err| err.to_string())
+            .and_then(|()| fs::rename(&tmp, &target).map_err(|err| err.to_string()));
+        if result.is_err() {
+            let _ = fs::remove_file(&tmp);
+        }
+        result
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 /// A file picked from a native Open dialog. WebKitGTK doesn't implement the
@@ -140,6 +181,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             pick_save_file,
             pick_open_file,
+            get_autosave_file_path,
             write_desktop_file,
             read_desktop_file,
             set_window_title,
