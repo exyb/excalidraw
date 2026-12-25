@@ -1,3 +1,5 @@
+import { KEYS } from "@excalidraw/common";
+
 import { newElementWith } from "@excalidraw/element";
 
 import { CaptureUpdateAction } from "@excalidraw/history";
@@ -253,7 +255,7 @@ describe("text editor & the world outside it", () => {
       width: 120,
       height: 60,
     });
-    mouse.doubleClickAt(360, 330);
+    Keyboard.keyPress(KEYS.ENTER);
     editor = await getTextEditor();
     await new Promise((resolve) => setTimeout(resolve, 0));
     updateTextEditor(editor, "label");

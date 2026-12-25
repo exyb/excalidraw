@@ -2258,3 +2258,109 @@ describe("nested shapes inside a container with bound text", () => {
     expect(h.state.editingTextElement?.containerId ?? null).not.toBe(outer.id);
   });
 });
+
+describe("double-clicking inside a shape adds a text at the clicked position", () => {
+  const setup = async ({
+    backgroundColor = "transparent",
+    withLabel = false,
+  }: { backgroundColor?: string; withLabel?: boolean } = {}) => {
+    await render(<Excalidraw />);
+    const container = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 200,
+      backgroundColor,
+    });
+    const label = withLabel
+      ? API.createElement({
+          type: "text",
+          text: "label",
+          x: 75,
+          y: 10,
+          width: 50,
+          height: 20,
+          containerId: container.id,
+        })
+      : null;
+    act(() => {
+      API.setElements(label ? [container, label] : [container]);
+      if (label) {
+        API.updateElement(container, {
+          boundElements: [{ type: "text", id: label.id }],
+        });
+      }
+    });
+    return { container, label };
+  };
+
+  it.each([
+    ["transparent without label", { backgroundColor: "transparent" }],
+    ["filled without label", { backgroundColor: "#ffc9c9" }],
+    [
+      "transparent with label",
+      { backgroundColor: "transparent", withLabel: true },
+    ],
+    ["filled with label", { backgroundColor: "#ffc9c9", withLabel: true }],
+  ])("adds free text on double-click in %s", async (_name, opts) => {
+    const { container, label } = await setup(opts);
+    const before = h.elements.length;
+
+    // off-center interior, away from any bound label
+    mouse.doubleClickAt(30, 30);
+    const editor = await getTextEditor();
+    updateTextEditor(editor, "note");
+    Keyboard.exitTextEditor(editor);
+
+    expect(h.elements.length).toBe(before + 1);
+    const text = h.elements.find(
+      (el) => el.type === "text" && el.id !== label?.id,
+    );
+    expect(text).toBeDefined();
+    expect("containerId" in text! && text!.containerId).toBeFalsy();
+    // the clicked point falls within the new free text's box
+    expect(text!.x).toBeLessThanOrEqual(30);
+    expect(text!.x + text!.width).toBeGreaterThanOrEqual(30);
+    expect(text!.y).toBeLessThanOrEqual(30);
+    expect(text!.y + text!.height).toBeGreaterThanOrEqual(30);
+    expect(container.boundElements ?? []).toEqual(
+      label ? [{ type: "text", id: label.id }] : [],
+    );
+  });
+
+  it("adds free text at the center even when the shape has a bound label", async () => {
+    const { container, label } = await setup({
+      backgroundColor: "#ffc9c9",
+      withLabel: true,
+    });
+    const before = h.elements.length;
+
+    // center of the shape; the bound label sits at the top
+    mouse.doubleClickAt(100, 100);
+    const editor = await getTextEditor();
+    updateTextEditor(editor, "note");
+    Keyboard.exitTextEditor(editor);
+
+    expect(h.elements.length).toBe(before + 1);
+    expect(h.state.editingTextElement?.containerId ?? null).toBeNull();
+    expect(container.boundElements ?? []).toEqual([
+      { type: "text", id: label!.id },
+    ]);
+  });
+
+  it("still edits the bound text when double-clicking directly on it", async () => {
+    const { container, label } = await setup({
+      backgroundColor: "transparent",
+      withLabel: true,
+    });
+    act(() => {
+      API.setSelectedElements([container]);
+    });
+
+    // double-click directly on the bound label
+    mouse.doubleClickAt(100, 20);
+
+    expect(h.state.editingTextElement?.id).toBe(label!.id);
+  });
+});

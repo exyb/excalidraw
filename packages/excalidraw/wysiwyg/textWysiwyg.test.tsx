@@ -1481,7 +1481,7 @@ describe("textWysiwyg", () => {
       });
     });
 
-    it("should bind text to container when double clicked inside filled container", async () => {
+    it("should bind text to container when pressing Enter on filled container", async () => {
       const rectangle = API.createElement({
         type: "rectangle",
         x: 10,
@@ -1495,7 +1495,8 @@ describe("textWysiwyg", () => {
       expect(h.elements.length).toBe(1);
       expect(h.elements[0].id).toBe(rectangle.id);
 
-      mouse.doubleClickAt(rectangle.x + 10, rectangle.y + 10);
+      API.setSelectedElements([rectangle]);
+      Keyboard.keyPress(KEYS.ENTER);
       expect(h.elements.length).toBe(2);
 
       const text = h.elements[1] as ExcalidrawTextElementWithContainer;
@@ -1504,7 +1505,6 @@ describe("textWysiwyg", () => {
       expect(rectangle.boundElements).toStrictEqual([
         { id: text.id, type: "text" },
       ]);
-      mouse.down();
       const editor = await getTextEditor();
 
       updateTextEditor(editor, "Hello World!");
@@ -1532,8 +1532,8 @@ describe("textWysiwyg", () => {
         backgroundColor: "red",
       });
       API.setElements([frame, rectangle]);
-
-      mouse.doubleClickAt(rectangle.x + 10, rectangle.y + 10);
+      API.setSelectedElements([rectangle]);
+      Keyboard.keyPress(KEYS.ENTER);
 
       const text = h.elements[2] as ExcalidrawTextElementWithContainer;
       expect(text.type).toBe("text");
@@ -1572,46 +1572,39 @@ describe("textWysiwyg", () => {
       expect(text.frameId).toBe(frame.id);
     });
 
-    it.each(["text tool click", "double-click"] as const)(
-      "should bind text to a shape nested in a transparent one above it on a %s at its center",
-      async (via) => {
-        const inner = API.createElement({
-          type: "rectangle",
-          x: 100,
-          y: 100,
-          width: 200,
-          height: 100,
-        });
-        // on top, with the same center
-        const outer = API.createElement({
-          type: "rectangle",
-          x: 50,
-          y: 50,
-          width: 300,
-          height: 200,
-        });
-        API.setElements([inner, outer]);
+    it("should bind text to a shape nested in a transparent one above it on a text tool click at its center", async () => {
+      const inner = API.createElement({
+        type: "rectangle",
+        x: 100,
+        y: 100,
+        width: 200,
+        height: 100,
+      });
+      // on top, with the same center
+      const outer = API.createElement({
+        type: "rectangle",
+        x: 50,
+        y: 50,
+        width: 300,
+        height: 200,
+      });
+      API.setElements([inner, outer]);
 
-        if (via === "text tool click") {
-          UI.clickTool("text");
-          mouse.moveTo(200, 150);
-          expect(h.state.textToolHover).toEqual({
-            type: "container",
-            elementId: inner.id,
-          });
-          mouse.clickAt(200, 150);
-        } else {
-          mouse.doubleClickAt(200, 150);
-        }
-        const editor = await getTextEditor();
-        updateTextEditor(editor, "Label");
-        Keyboard.exitTextEditor(editor);
+      UI.clickTool("text");
+      mouse.moveTo(200, 150);
+      expect(h.state.textToolHover).toEqual({
+        type: "container",
+        elementId: inner.id,
+      });
+      mouse.clickAt(200, 150);
+      const editor = await getTextEditor();
+      updateTextEditor(editor, "Label");
+      Keyboard.exitTextEditor(editor);
 
-        const text = h.elements.find(isTextElement)!;
-        expect(text.containerId).toBe(inner.id);
-        expect(outer.boundElements).toBe(null);
-      },
-    );
+      const text = h.elements.find(isTextElement)!;
+      expect(text.containerId).toBe(inner.id);
+      expect(outer.boundElements).toBe(null);
+    });
 
     it("should not reach a shape below a filled one at its center", () => {
       const inner = API.createElement({
@@ -1743,7 +1736,8 @@ describe("textWysiwyg", () => {
         angle: 45,
       });
       API.setElements([rectangle]);
-      mouse.doubleClickAt(rectangle.x + 10, rectangle.y + 10);
+      API.setSelectedElements([rectangle]);
+      Keyboard.keyPress(KEYS.ENTER);
       const text = h.elements[1] as ExcalidrawTextElementWithContainer;
       expect(text.type).toBe("text");
       expect(text.containerId).toBe(rectangle.id);
@@ -1751,7 +1745,6 @@ describe("textWysiwyg", () => {
         { id: text.id, type: "text" },
       ]);
       expect(text.angle).toBe(rectangle.angle);
-      mouse.down();
       const editor = await getTextEditor();
 
       updateTextEditor(editor, "Hello World!");
@@ -1818,7 +1811,7 @@ describe("textWysiwyg", () => {
       expect(diamond.height).toBe(70);
     });
 
-    it("should bind text to container when double clicked inside of the transparent container", async () => {
+    it("should bind text to container when pressing Enter on a transparent container", async () => {
       const rectangle = API.createElement({
         type: "rectangle",
         x: 10,
@@ -1838,17 +1831,16 @@ describe("textWysiwyg", () => {
       let editor = await getTextEditor();
       Keyboard.exitTextEditor(editor);
 
-      mouse.doubleClickAt(
-        rectangle.x + rectangle.width / 2,
-        rectangle.y + rectangle.height / 2,
-      );
+      API.setSelectedElements([rectangle]);
+      Keyboard.keyPress(KEYS.ENTER);
       expect(h.elements.length).toBe(3);
 
-      text = h.elements[1] as ExcalidrawTextElementWithContainer;
+      text = h.elements.find(
+        (el) => isTextElement(el) && el.containerId === rectangle.id,
+      ) as ExcalidrawTextElementWithContainer;
       expect(text.type).toBe("text");
       expect(text.containerId).toBe(rectangle.id);
 
-      mouse.down();
       editor = await getTextEditor();
 
       updateTextEditor(editor, "Hello World!");
@@ -1879,7 +1871,7 @@ describe("textWysiwyg", () => {
       ]);
     });
 
-    it("should bind text to container when double clicked on container stroke", async () => {
+    it("should bind text to container when pressing Enter on container stroke", async () => {
       const rectangle = API.createElement({
         type: "rectangle",
         x: 10,
@@ -1893,7 +1885,8 @@ describe("textWysiwyg", () => {
       expect(h.elements.length).toBe(1);
       expect(h.elements[0].id).toBe(rectangle.id);
 
-      mouse.doubleClickAt(rectangle.x + 2, rectangle.y + 2);
+      API.setSelectedElements([rectangle]);
+      Keyboard.keyPress(KEYS.ENTER);
       expect(h.elements.length).toBe(2);
 
       const text = h.elements[1] as ExcalidrawTextElementWithContainer;
@@ -1902,7 +1895,6 @@ describe("textWysiwyg", () => {
       expect(rectangle.boundElements).toStrictEqual([
         { id: text.id, type: "text" },
       ]);
-      mouse.down();
       const editor = await getTextEditor();
       updateTextEditor(editor, "Hello World!");
 
@@ -3458,10 +3450,7 @@ describe("textWysiwyg", () => {
       API.setElements([rectangle]);
       API.setSelectedElements([rectangle]);
 
-      mouse.doubleClickAt(
-        rectangle.x + rectangle.width / 2,
-        rectangle.y + rectangle.height / 2,
-      );
+      Keyboard.keyPress(KEYS.ENTER);
 
       const editor = await getTextEditor();
 

@@ -6382,69 +6382,62 @@ class App extends React.Component<AppProps, AppState> {
 
       if (!this.state.selectedLinearElement?.isEditing) {
         const elementsMap = this.scene.getNonDeletedElementsMap();
-        // a single selected element is what the double-click is about —
-        // typing into it — wherever the click lands
+        const containerAtPosition =
+          this.text.getTextBindableContainerAtPosition(sceneX, sceneY);
         const selectedContainer =
           selectedElements.length === 1 &&
           isTextBindableContainer(selectedElements[0], false)
             ? selectedElements[0]
             : null;
-        const containerAtPosition =
-          this.text.getTextBindableContainerAtPosition(sceneX, sceneY);
-        // A shape nested inside the selected container wins when explicitly
-        // double-clicked: the user is pointing at that shape, not the outer
-        // container's label.
-        const isNestedInSelected =
-          !!selectedContainer &&
-          !!containerAtPosition &&
-          containerAtPosition.id !== selectedContainer.id &&
-          (() => {
-            const [x1, y1, x2, y2] = getElementBounds(
-              containerAtPosition,
-              elementsMap,
-            );
-            const [bx1, by1, bx2, by2] = getElementBounds(
-              selectedContainer,
-              elementsMap,
-            );
-            return x1 >= bx1 && y1 >= by1 && x2 <= bx2 && y2 <= by2;
-          })();
-        const container =
-          // skip binding to container on dblclick when holding ctrl
-          !event[KEYS.CTRL_OR_CMD] &&
-          (isNestedInSelected
-            ? containerAtPosition
-            : selectedContainer ?? containerAtPosition);
+        // Arrows and the autoshape tool's double-click-to-type still bind a
+        // label to the shape; only ordinary selection-mode double-clicks on a
+        // shape add free text at the clicked position.
+        const isArrowLabelInteraction =
+          this.state.activeTool.type === "autoshape" ||
+          (!!containerAtPosition && isArrowElement(containerAtPosition)) ||
+          (!!selectedContainer && isArrowElement(selectedContainer));
 
-        if (container) {
-          if (
-            // with autoshape, any hit inside a bindable shape means "type in
-            // this shape" — unlike selection mode, a transparent unfilled
-            // container binds even when its stroke wasn't hit (Alt keeps the
-            // free-text-at-point escape hatch)
-            this.state.activeTool.type === "autoshape" ||
-            hasBoundTextElement(container) ||
-            !isTransparent(container.backgroundColor) ||
-            hitElementItself({
-              point: pointFrom(sceneX, sceneY),
-              element: container,
-              elementsMap,
-              threshold: this.getElementHitThreshold(container),
-            })
-          ) {
-            const midPoint = getContainerCenter(container, elementsMap);
-
-            sceneX = midPoint.x;
-            sceneY = midPoint.y;
+        if (isArrowLabelInteraction) {
+          const container = !event[KEYS.CTRL_OR_CMD]
+            ? selectedContainer ?? containerAtPosition
+            : null;
+          if (container) {
+            if (
+              this.state.activeTool.type === "autoshape" ||
+              hasBoundTextElement(container) ||
+              !isTransparent(container.backgroundColor) ||
+              hitElementItself({
+                point: pointFrom(sceneX, sceneY),
+                element: container,
+                elementsMap,
+                threshold: this.getElementHitThreshold(container),
+              })
+            ) {
+              const midPoint = getContainerCenter(container, elementsMap);
+              sceneX = midPoint.x;
+              sceneY = midPoint.y;
+            }
           }
+          this.text.startTextEditing({
+            sceneX,
+            sceneY,
+            insertAtParentCenter: !event.altKey,
+            container: container || null,
+          });
+        } else {
+          // Double-clicking inside a shape adds a free text at the clicked
+          // position, whether or not the shape has a bound label. Passing a
+          // null container keeps the click point instead of snapping to the
+          // container center or editing its label; startTextEditing still
+          // edits an existing text if the click landed on it. A shape's own
+          // label is edited via F2 / Enter or by double-clicking the text.
+          this.text.startTextEditing({
+            sceneX,
+            sceneY,
+            insertAtParentCenter: !event.altKey,
+            container: null,
+          });
         }
-
-        this.text.startTextEditing({
-          sceneX,
-          sceneY,
-          insertAtParentCenter: !event.altKey,
-          container: container || null,
-        });
       }
     }
   };
