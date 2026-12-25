@@ -46,6 +46,7 @@ export const STORAGE_KEYS = {
   SHOW_FULL_PATH_IN_TITLE: "excalidraw-show-full-path-in-title",
   AUTO_SAVE_MODE: "excalidraw-auto-save-mode",
   AUTO_SAVE_INTERVAL: "excalidraw-auto-save-interval",
+  AI_DOCK_SIZE: "excalidraw-ai-dock-size",
   RECENT_FILES: "excalidraw-recent-files",
   CURRENT_FILE: "excalidraw-current-file",
   VERSION_DATA_STATE: "version-dataState",

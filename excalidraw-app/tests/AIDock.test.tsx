@@ -17,6 +17,12 @@ import {
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import {
+  AI_DOCK_BASE_SIZE,
+  AI_DOCK_DEFAULT_SIZE,
+  getAIDockSize,
+  setAIDockSize,
+} from "../aiDockSettings";
 import { AIDock } from "../components/ai/AIDock";
 import { streamAI } from "../components/ai/aiApi";
 
@@ -137,6 +143,37 @@ describe("AIDock radial fan and Copilot chat", () => {
     expect(
       sector("AI 改图")?.querySelector(".ai-dock__sector-tip")?.textContent,
     ).toBe("AI 改图");
+  });
+
+  it("renders the compact default size and scales from the settings panel", async () => {
+    await render(<TestApp />);
+    const fanSlot = () =>
+      document.querySelector<HTMLElement>(".ai-dock__fan-slot")!;
+    const fan = () => document.querySelector<HTMLElement>(".ai-dock__fan")!;
+
+    expect(getAIDockSize()).toBe(AI_DOCK_DEFAULT_SIZE);
+    expect(fanSlot().style.width).toBe(`${AI_DOCK_DEFAULT_SIZE}px`);
+    expect(fan().style.transform).toBe(
+      `scale(${AI_DOCK_DEFAULT_SIZE / AI_DOCK_BASE_SIZE})`,
+    );
+
+    await act(async () => {
+      fireEvent.click(sector("AI 设置")!);
+    });
+    const slider = document.querySelector<HTMLInputElement>(
+      '.ai-panel input[type="range"]',
+    )!;
+    expect(slider.value).toBe(String(AI_DOCK_DEFAULT_SIZE));
+
+    fireEvent.change(slider, { target: { value: "128" } });
+
+    expect(getAIDockSize()).toBe(128);
+    expect(fanSlot().style.width).toBe("128px");
+    expect(fan().style.transform).toBe("scale(1)");
+    expect(slider.value).toBe("128");
+
+    act(() => setAIDockSize(80));
+    expect(fanSlot().style.width).toBe("80px");
   });
 
   it("opens the Copilot chat and manages sessions via history", async () => {

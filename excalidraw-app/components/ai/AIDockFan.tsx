@@ -7,9 +7,11 @@ import {
   settingsIcon,
 } from "@excalidraw/excalidraw/components/icons";
 
+import { AI_DOCK_BASE_SIZE, AI_DOCK_DEFAULT_SIZE } from "../../aiDockSettings";
+
 export type FanPanel = "settings" | "edit" | "beautify" | "copilot";
 
-const SIZE = 128;
+const SIZE = AI_DOCK_BASE_SIZE;
 const CENTER = SIZE / 2;
 const OUTER_RADIUS = 62;
 const INNER_RADIUS = 30;
@@ -78,59 +80,66 @@ const SECTORS: Array<{
 export const AIDockFan = ({
   activePanel,
   onToggle,
+  size = AI_DOCK_DEFAULT_SIZE,
 }: {
   activePanel: FanPanel | null;
   onToggle: (panel: FanPanel) => void;
+  size?: number;
 }) => (
-  <div className="ai-dock__fan">
-    {SECTORS.map((sector) => {
-      const position = polar(ICON_RADIUS, sector.centerAngle);
-      return (
-        <button
-          key={sector.panel}
-          type="button"
-          className={`ai-dock__sector ${
-            activePanel === sector.panel ? "ai-dock__sector--active" : ""
-          }`}
-          aria-label={sector.label}
-          onClick={() => onToggle(sector.panel)}
-        >
-          <svg
-            className="ai-dock__sector-svg"
-            viewBox={`0 0 ${SIZE} ${SIZE}`}
-            aria-hidden="true"
-          >
-            <path d={sectorPath(sector.centerAngle)} />
-          </svg>
-          <span
-            className="ai-dock__sector-icon"
-            style={{ left: position.x, top: position.y }}
-            aria-hidden="true"
-          >
-            {sector.icon}
-          </span>
-          <span
-            className="ai-dock__sector-tip"
-            style={{ left: position.x, top: position.y }}
-          >
-            {sector.label}
-          </span>
-        </button>
-      );
-    })}
-
-    <button
-      type="button"
-      className={`ai-dock__core ${
-        activePanel === "copilot" ? "ai-dock__core--active" : ""
-      }`}
-      aria-label="AI Copilot 对话"
-      onClick={() => onToggle("copilot")}
+  <div className="ai-dock__fan-slot" style={{ width: size, height: size }}>
+    <div
+      className="ai-dock__fan"
+      style={{ transform: `scale(${size / SIZE})` }}
     >
-      <span className="ai-dock__core-icon" aria-hidden="true">
-        {messageCircleIcon}
-      </span>
-      <span className="ai-dock__core-tip">AI 对话</span>
-    </button>
+      {SECTORS.map((sector) => {
+        const position = polar(ICON_RADIUS, sector.centerAngle);
+        return (
+          <button
+            key={sector.panel}
+            type="button"
+            className={`ai-dock__sector ${
+              activePanel === sector.panel ? "ai-dock__sector--active" : ""
+            }`}
+            aria-label={sector.label}
+            onClick={() => onToggle(sector.panel)}
+          >
+            <svg
+              className="ai-dock__sector-svg"
+              viewBox={`0 0 ${SIZE} ${SIZE}`}
+              aria-hidden="true"
+            >
+              <path d={sectorPath(sector.centerAngle)} />
+            </svg>
+            <span
+              className="ai-dock__sector-icon"
+              style={{ left: position.x, top: position.y }}
+              aria-hidden="true"
+            >
+              {sector.icon}
+            </span>
+            <span
+              className="ai-dock__sector-tip"
+              style={{ left: position.x, top: position.y }}
+            >
+              {sector.label}
+            </span>
+          </button>
+        );
+      })}
+
+      <button
+        type="button"
+        className={`ai-dock__core ${
+          activePanel === "copilot" ? "ai-dock__core--active" : ""
+        }`}
+        aria-label="AI Copilot 对话"
+        onClick={() => onToggle("copilot")}
+      >
+        <span className="ai-dock__core-icon" aria-hidden="true">
+          {messageCircleIcon}
+        </span>
+        <span className="ai-dock__core-tip">AI 对话</span>
+      </button>
+    </div>
   </div>
 );

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { getAIDockSize, subscribeAIDockSettings } from "../../aiDockSettings";
+
 import { AICopilotChat } from "./AICopilotChat";
 import { AIDockFan } from "./AIDockFan";
 import { AIBeautifyPanel } from "./AIBeautifyPanel";
@@ -29,6 +31,7 @@ export const AIDock = ({
   selectedElements: readonly any[];
 }) => {
   const [panel, setPanel] = useState<FanPanel | null>(null);
+  const [dockSize, setDockSize] = useState(getAIDockSize);
   const [copilotView, setCopilotView] = useState<CopilotView>("chat");
   const [sessions, setSessions] = useState(loadCopilotSessions);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -42,6 +45,11 @@ export const AIDock = ({
   useEffect(() => {
     saveCopilotSessions(sessions);
   }, [sessions]);
+
+  useEffect(
+    () => subscribeAIDockSettings(() => setDockSize(getAIDockSize())),
+    [],
+  );
 
   const toggle = (next: FanPanel) => {
     if (next === "copilot" && panel !== "copilot") {
@@ -205,7 +213,7 @@ export const AIDock = ({
 
       <div className="ai-dock">
         {panel === "settings" && (
-          <AISettingsPanel onClose={() => setPanel(null)} />
+          <AISettingsPanel dockSize={dockSize} onClose={() => setPanel(null)} />
         )}
         {panel === "edit" && (
           <AIEditPanel
@@ -239,7 +247,7 @@ export const AIDock = ({
           />
         )}
 
-        <AIDockFan activePanel={panel} onToggle={toggle} />
+        <AIDockFan activePanel={panel} onToggle={toggle} size={dockSize} />
       </div>
     </>
   );

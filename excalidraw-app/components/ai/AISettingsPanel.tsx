@@ -1,10 +1,22 @@
 import React, { useEffect, useState } from "react";
 
+import {
+  AI_DOCK_MAX_SIZE,
+  AI_DOCK_MIN_SIZE,
+  setAIDockSize,
+} from "../../aiDockSettings";
+
 import { getAIConfig, saveAIConfig, testAIConfig } from "./aiApi";
 
 import type { AIConfig, AIProvider } from "./aiApi";
 
-export const AISettingsPanel = ({ onClose }: { onClose: () => void }) => {
+export const AISettingsPanel = ({
+  dockSize,
+  onClose,
+}: {
+  dockSize: number;
+  onClose: () => void;
+}) => {
   const [config, setConfig] = useState<AIConfig | null>(null);
   const [apiKey, setApiKey] = useState("");
   const [status, setStatus] = useState("");
@@ -92,6 +104,26 @@ export const AISettingsPanel = ({ onClose }: { onClose: () => void }) => {
     }
   };
 
+  const sizeRow = (
+    <div className="ai-panel__section">
+      <div className="ai-panel__title">圆形入口大小</div>
+      <div className="ai-panel__row">
+        <label className="ai-panel__label">直径</label>
+        <input
+          type="range"
+          min={AI_DOCK_MIN_SIZE}
+          max={AI_DOCK_MAX_SIZE}
+          value={dockSize}
+          onChange={(event) => setAIDockSize(Number(event.target.value))}
+          style={{ flex: 1 }}
+        />
+        <span className="ai-panel__hint" style={{ margin: 0 }}>
+          {dockSize}px
+        </span>
+      </div>
+    </div>
+  );
+
   if (!config) {
     return (
       <div className="ai-panel">
@@ -107,6 +139,7 @@ export const AISettingsPanel = ({ onClose }: { onClose: () => void }) => {
         </div>
         <p className="ai-panel__hint">正在连接本地 AI 服务…</p>
         <p className="ai-panel__hint">{status}</p>
+        {sizeRow}
       </div>
     );
   }
@@ -245,6 +278,8 @@ export const AISettingsPanel = ({ onClose }: { onClose: () => void }) => {
           允许成员使用自己的 Provider Key
         </span>
       </div>
+
+      {sizeRow}
 
       <div className="ai-panel__row">
         <button className="ai-panel__button" onClick={handleSave}>

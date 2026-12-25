@@ -12,11 +12,18 @@
 }
 
 /* Radial dock: three fan-shaped action buttons wrap the central Copilot circle */
-.ai-dock__fan {
+.ai-dock__fan-slot {
   position: relative;
+  flex: 0 0 auto;
+}
+
+.ai-dock__fan {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 128px;
   height: 128px;
-  flex: 0 0 auto;
+  transform-origin: top left;
   filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.22));
 }
 
@@ -650,7 +657,7 @@
     width: min(92vw, 360px);
   }
 
-  .ai-dock__fan {
+  .ai-dock__fan-slot {
     transform: scale(0.9);
     transform-origin: bottom right;
   }
